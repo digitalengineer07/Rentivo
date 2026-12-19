@@ -108,7 +108,7 @@ The relational database (`madhav_kunj.sql`) consists of 16 structured tables:
    - Import `madhav_kunj.sql` into the newly created database.
 
 4. **Configure Database Connection:**
-   - Open `db_credentials.php` or `db.php` and verify credentials:
+   - Configure `website/db_credentials.php` using `website/db_credentials.example.php`, or set the `RMS_DB_*` environment variables:
      ```php
      $servername = "localhost";
      $username   = "root";
@@ -117,11 +117,16 @@ The relational database (`madhav_kunj.sql`) consists of 16 structured tables:
      ```
 
 5. **Configure SMTP Credentials (for Emails):**
-   - Update `smtp_credentials.php` with your Gmail or SMTP relay credentials.
+   - Update `website/smtp_credentials.php` with your SMTP relay credentials.
 
 6. **Launch the Application:**
-   - **Admin Login:** `http://localhost/renter-system/admin/login.php`
-   - **Resident Portal:** `http://localhost/renter-system/login.php`
+   - **Admin Login:** `http://localhost/renter-system/website/admin/login.php`
+   - **Resident Portal:** `http://localhost/renter-system/website/login.php`
+   - **Mobile backend URL:** `http://10.0.2.2/renter-system/website` for an Android emulator. See [mobile setup](rms-mobile/README.md) for HTTPS deployments.
+
+The deployable web application lives in `website/`. On an Apache virtual host, point the document root at that directory and enable the included `.htaccess` rules. For XAMPP serving the repository as a subdirectory, the root `.htaccess` redirects existing public routes and blocks access to repository files. Existing database records and relative upload paths still work. Deploy private configuration separately and copy `website/uploads/` from a private backup when provisioning another server. Do not publish or commit resident documents.
+
+The repository-level `migrations/`, `tools/` and `tests/` directories are CLI-only. For the isolated HTTP suite, set `RMS_DB_NAME=renter_rollout_test` and start the PHP test server with `php -S 127.0.0.1:8091 -t website tests/rollout_router.php`.
 
 ---
 

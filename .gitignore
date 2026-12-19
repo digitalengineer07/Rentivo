@@ -3,9 +3,10 @@
 .env.*
 *credentials.php
 secret*.php
-db.php
 
 # Logs and databases
+.accounting-test-db/
+.rollout-backups/
 *.log
 *.sql
 *.sqlite
@@ -37,3 +38,11 @@ node_modules/
 # User uploads (if any)
 uploads/*
 !uploads/.gitkeep
+/website/uploads/*
+!/website/uploads/.gitkeep
+!/website/uploads/.htaccess
+
+# Ship the offline QR encoder and its redistribution license with the website.
+!/website/assets/js/vendor/
+/website/assets/js/vendor/*
+!/website/assets/js/vendor/toqr/
