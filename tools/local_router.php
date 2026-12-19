@@ -24,7 +24,7 @@ if ($directory && $path === '/api/workspaces/verify.php') {
     }
     try {
         $input = json_decode(file_get_contents('php://input',false,null,0,2048),true);
-        $value = isset($input['email']) ? ['challenge'=>local_challenge($input['email'])]
+        $value = isset($input['email']) ? ['challenge'=>local_challenge($input['email'], $delivery), 'delivery'=>$delivery]
             : local_verify($input['challenge'] ?? '', $input['otp'] ?? '');
         echo json_encode($value);
     } catch (Throwable $error) {
@@ -35,7 +35,15 @@ if ($directory && $path === '/api/workspaces/verify.php') {
 }
 if ($directory && !in_array($path,['/api/workspaces/signup-directory.php','/api/workspaces/lookup.php'],true)
     && !str_starts_with($path,'/assets/')) {
-    if ($path !== '/') { http_response_code(404); exit; }
+    if (in_array($path, ['/', '/index.php'], true)) {
+        if (isset($_GET['mode'])) {
+            header('Location: /sign-in.php?mode='.rawurlencode((string)$_GET['mode']), true, 303);
+            exit;
+        }
+        require __DIR__.'/../website/index.php';
+        return true;
+    }
+    if ($path !== '/sign-in.php') { http_response_code(404); exit; }
     require __DIR__.'/local_signup.php';
     return true;
 }

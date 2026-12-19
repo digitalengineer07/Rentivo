@@ -8,6 +8,7 @@ export default function AccountSetupScreen({ route, navigation }) {
   const admin = route.params?.role === 'admin';
   const [landlordId, setLandlordId] = useState(route.params?.landlordId || '');
   const [email, setEmail] = useState('');
+  const [delivery, setDelivery] = useState('');
   const [challenge, setChallenge] = useState('');
   const [otp, setOtp] = useState('');
   const verify = async () => {
@@ -17,7 +18,7 @@ export default function AccountSetupScreen({ route, navigation }) {
     setError('');
     try {
       const result = await verifyLandlord(challenge ? { challenge, otp } : { email });
-      if (result.challenge) setChallenge(result.challenge);
+      if (result.challenge) { setDelivery(result.delivery); setChallenge(result.challenge); }
       else setCode(result.activation_code);
     } catch (failure) {
       setError(failure.response?.data?.message || failure.message);
@@ -93,7 +94,7 @@ export default function AccountSetupScreen({ route, navigation }) {
 
   if (admin && localVerification && !code && !created) {
     return <AuthLayout admin title="Verify landlord account" onBack={() => navigation.goBack()}
-      description={challenge ? 'Read the six-digit code in your local MalikSync outbox.' : 'Enter your development email.'}>
+      description={challenge ? (delivery === 'email' ? 'Check your email for the six-digit code.' : 'Read the six-digit code in your local MalikSync outbox.') : 'Enter your development email.'}>
       {challenge ? <AuthField label="Verification code" icon="key-outline" maxLength={6} value={otp} onChangeText={setOtp} />
         : <AuthField label="Email" icon="mail-outline" autoCapitalize="none" value={email} onChangeText={setEmail} />}
       <AuthNotice error>{error}</AuthNotice>
