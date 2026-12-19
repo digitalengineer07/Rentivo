@@ -27,10 +27,11 @@ function tenancy_final_invoice($conn, int $id, array $form): void {
         }
         $last = accounting_query($conn,"SELECT current_reading FROM electricity WHERE user_id=$id ORDER BY id DESC LIMIT 1")->fetch_assoc();
         $month = substr($resident['move_out_date'],0,7);
+        $terms = billing_next($conn,$resident);
         $input = [
             'final_bill'=>1, 'bill_month'=>$month, 'bill_date'=>date('Y-m-d'),
-            'rent_amount'=>$resident['rent_billing_mode']==='advance' ? '0' : $resident['fixed_rent'],
-            'maintenance'=>$resident['fixed_maintenance'], 'previous_reading'=>$last['current_reading'] ?? $resident['base_reading'],
+            'rent_amount'=>$resident['rent_billing_mode']==='advance' ? '0' : $terms['rent'],
+            'maintenance'=>$resident['fixed_maintenance'], 'previous_reading'=>$terms['previous'],
             'current_reading'=>$form['reading'], 'rate_per_unit'=>$form['rate'],
             'extra_charges'=>$form['charges']
         ];
@@ -86,4 +87,44 @@ function tenancy_settle($conn, int $id, int $actor, string $reference, int $expe
             throw new RuntimeException('Settlement reconciliation failed.');
         }
     });
+}
+
+
+function tenancy_action($conn, array $form, int $actor): void {
+    $id = (int)($form['resident'] ?? 0);
+    switch ($form['action'] ?? '') {
+        case 'reading':
+        case 'rent_schedule':
+        case 'meter_change':
+            billing_instruction($conn,$id,$form['action'],$form);
+            break;
+        case 'property':
+            $name = trim($form['name']);
+            $policy = $form['policy'];
+            $fixed = $policy === 'fixed' ? accounting_paise($form['fixed']) : 0;
+            if (!$name || strlen($name)>100 || !in_array($policy,['rent','combined','double','fixed'],true) ||
+                $fixed<0 || $fixed>9999999999) throw new InvalidArgumentException('Check the property and deposit.');
+            $amount = accounting_decimal($fixed);
+            $stmt = $conn->prepare('INSERT INTO properties(name,deposit_policy,fixed_deposit) VALUES(?,?,?)');
+            $stmt->bind_param('sss',$name,$policy,$amount);
+            if (!$stmt->execute()) throw new InvalidArgumentException('Unable to add property. Check for a duplicate name.');
+            break;
+        case 'unit':
+            $property = (int)$form['property'];
+            $room = filter_var($form['room'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>2147483647]]);
+            if (!$room) throw new InvalidArgumentException('Enter a positive room number.');
+            $stmt = $conn->prepare('INSERT INTO property_units(property_id,room_no) VALUES(?,?)');
+            $stmt->bind_param('ii',$property,$room);
+            if (!$stmt->execute()) throw new InvalidArgumentException('Check the property and unit number for duplicates.');
+            break;
+        case 'final':
+            tenancy_final_invoice($conn,$id,$form);
+            break;
+        case 'settle':
+            if (empty($form['confirmed'])) throw new InvalidArgumentException('Confirm the settlement.');
+            tenancy_settle($conn,$id,$actor,$form['reference'],
+                accounting_paise($form['refund']),accounting_paise($form['applied']));
+            break;
+        default: throw new InvalidArgumentException('Choose an action.');
+    }
 }

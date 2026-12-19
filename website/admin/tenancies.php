@@ -16,27 +16,23 @@ try {
         }
         $id = (int)($_POST['resident'] ?? 0);
         switch ($_POST['action'] ?? '') {
-            case 'property':
-                $name = trim($_POST['name']);
-                $policy = $_POST['policy'];
-                $fixed = $policy === 'fixed' ? accounting_paise($_POST['fixed']) : 0;
-                if (!$name || strlen($name)>100 || !in_array($policy,['rent','combined','double','fixed'],true) ||
-                    $fixed<0 || $fixed>9999999999) throw new InvalidArgumentException('Check the property and deposit.');
-                $amount = accounting_decimal($fixed);
-                $stmt = $conn->prepare('INSERT INTO properties(name,deposit_policy,fixed_deposit) VALUES(?,?,?)');
-                $stmt->bind_param('sss',$name,$policy,$amount);
-                if (!$stmt->execute()) throw new InvalidArgumentException('Unable to add property. Check for a duplicate name.');
+            case 'close':
+                if (empty($_POST['confirmed'])) throw new InvalidArgumentException('Confirm period closing.');
+                billing_close_period($conn,$_POST['period']);
                 break;
-            case 'unit':
-                $property = (int)$_POST['property'];
-                $room = filter_var($_POST['room'],FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>2147483647]]);
-                if (!$room) throw new InvalidArgumentException('Enter a positive room number.');
-                $stmt = $conn->prepare('INSERT INTO property_units(property_id,room_no) VALUES(?,?)');
-                $stmt->bind_param('ii',$property,$room);
-                if (!$stmt->execute()) throw new InvalidArgumentException('Check the property and unit number for duplicates.');
-                break;
-            case 'final':
-                tenancy_final_invoice($conn,$id,$_POST);
+            case 'payee':
+                $file = getenv('RMS_LOCAL_PAYEE_FILE');
+                $name = trim($_POST['display_name']);
+                $payee = trim($_POST['payee']);
+                if (!$file || PHP_SAPI !== 'cli-server' || getenv('RMS_ENV')!=='development' ||
+                    !preg_match('/^[a-zA-Z0-9._-]{2,60}@invalid$/D',$payee) ||
+                    !preg_match('/^[a-zA-Z0-9 ._-]{2,80}$/D',$name)) {
+                    throw new InvalidArgumentException('Use a test address ending in @invalid and a valid display name.');
+                }
+                $temp = $file.'.'.bin2hex(random_bytes(8));
+                if (!file_put_contents($temp,json_encode(['payee'=>$payee,'name'=>$name])) || !rename($temp,$file)) {
+                    throw new RuntimeException('Unable to save payment settings.');
+                }
                 break;
             case 'collect':
                 $receipt = payment_form_reference('EXIT-');
@@ -50,12 +46,8 @@ try {
                     allocate_bulk_payment($conn,$id,accounting_decimal($due),'Cash',$receipt,$receipt);
                 });
                 break;
-            case 'settle':
-                if (empty($_POST['confirmed'])) throw new InvalidArgumentException('Confirm the settlement.');
-                tenancy_settle($conn,$id,(int)$_SESSION['admin_id'],$_POST['reference'],
-                    accounting_paise($_POST['refund']),accounting_paise($_POST['applied']));
-                break;
-            default: throw new InvalidArgumentException('Choose an action.');
+            default:
+                tenancy_action($conn,$_POST,(int)$_SESSION['admin_id']);
         }
         header('Location: tenancies.php',true,303);
         exit;
@@ -115,6 +107,36 @@ $former = accounting_query($conn,"SELECT u.id,u.name,u.room_no,u.move_out_date,p
 <div class="table-responsive"><table><thead><tr><th>Property</th><th>Unit</th><th>Current resident</th></tr></thead>
 <tbody><?php foreach ($units as $unit): ?><tr><td><?= s($unit['name']) ?></td><td><?= (int)$unit['room_no'] ?></td><td><?= s($unit['occupant'] ?? 'Available') ?></td></tr><?php endforeach; ?></tbody></table></div>
 </section>
+<section class="panel"><h2>Billing controls</h2>
+<?php $active = accounting_query($conn,"SELECT * FROM users WHERE status='active' ORDER BY name"); ?>
+<?php foreach ($active as $person): $next=billing_next($conn,$person); ?>
+<details><summary><?= s($person['name'].' · '.$person['room_no'].' · '.$next['month'].' · Rent ₹'.$next['rent']) ?></summary>
+<?php $identity = $csrf.'<input type="hidden" name="resident" value="'.(int)$person['id'].'">'; ?>
+<form method="post"><?= $identity ?>
+<label>Effective rent month<input type="month" name="period" required value="<?= s($next['rent_month']) ?>"></label>
+<label>New rent (₹)<input type="number" min=".01" step=".01" required name="rent"></label>
+<button class="btn-primary" name="action" value="rent_schedule">Schedule rent</button></form>
+<form method="post"><?= $identity ?>
+<input type="hidden" name="period" value="<?= s($next['month']) ?>">
+<label>Old meter closing<input name="closing" readonly value="<?= $next['previous'] ?>"></label>
+<label>New meter opening<input name="opening" type="number" min="0" required></label>
+<button class="btn-primary" name="action" value="meter_change">Record replacement</button></form>
+<form method="post"><?= $identity ?>
+<input type="hidden" name="period" value="<?= s($next['month']) ?>">
+<label>Closing reading<input name="reading" type="number" min="<?= $next['previous'] ?>" required></label>
+<label>Rate (₹)<input name="rate" type="number" min=".01" value="8" step=".01" required></label>
+<button class="btn-primary" name="action" value="reading">Save reading &amp; bill <?= s($next['month']) ?></button></form>
+</details><?php endforeach; ?>
+<form method="post"><?= $csrf ?>
+<label>Close through<input name="period" type="month" required></label>
+<label><input type="checkbox" name="confirmed" required>Lock invoices and dated postings through this month permanently</label>
+<button class="btn-outline" name="action" value="close">Reconcile &amp; close</button></form>
+<?php if (getenv('RMS_LOCAL_PAYEE_FILE')): ?>
+<form method="post"><?= $csrf ?>
+<label>Workspace name<input name="display_name" required value="<?= s(HOUSE_NAME) ?>"></label>
+<label>Test UPI ID<input name="payee" required value="<?= s(RMS_UPI_PAYEE) ?>"></label>
+<button name="action" value="payee" class="btn-primary">Save test payee</button></form>
+<?php endif; ?></section>
 <section class="panel"><h2>Move-out statements</h2>
 <?php if (!$former->num_rows): ?><p>No former residents.</p><?php endif; ?>
 <?php foreach ($former as $row):

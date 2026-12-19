@@ -11,6 +11,7 @@ function accounting_validate_bill($conn, int $user, array $input, ?array $invoic
     $storedRentMonth = $invoice['rent_month'] ?? null;
     if (!$storedRentMonth && !in_array($mode, ['advance', 'arrears'], true)) throw new InvalidArgumentException('Set the resident rent billing mode (advance or arrears) before billing.');
     $month = accounting_month($input['bill_month']);
+    billing_require_open_period($conn,$month);
     $final = $invoice === null && in_array($input['final_bill'] ?? null, [true, 1, '1'], true);
     $end = $profile['move_out_date'] ?? null;
     if ($final) {
@@ -46,6 +47,11 @@ function accounting_validate_bill($conn, int $user, array $input, ?array $invoic
     }
     if ($invoice === null && $latest && (new DateTimeImmutable($latest['period'].'-01'))->modify('+1 month')->format('Y-m') !== $month) throw new InvalidArgumentException('Generate the missing month first.');
     $previous = $invoice !== null ? (int)$invoice['previous_reading'] : ($latest ? $latest['reading'] : (int)$profile['base_reading']);
+    $terms = billing_terms($conn,$profile,$month,$previous);
+    if ($invoice === null) {
+        $previous = $terms['previous'];
+        $profile['fixed_rent'] = $terms['rent'];
+    }
     if (!preg_match('/^\d{1,10}$/D', (string)$input['current_reading']) || (float)$input['current_reading'] > 2147483647 || (int)$input['current_reading'] < $previous) throw new InvalidArgumentException('Current reading must be a valid meter value at least equal to the last reading.');
     if (!preg_match('/^\d{1,10}$/D', (string)($input['previous_reading'] ?? '')) || (int)$input['previous_reading'] !== $previous) throw new InvalidArgumentException('Previous reading has changed. Reload the resident before billing.');
     if ($next !== null && (int)$input['current_reading'] !== (int)$invoice['current_reading'] &&
@@ -162,6 +168,7 @@ function accounting_adjust_paid_bill($conn, int $user, string $table, int $id, s
         accounting_require_open_tenancy($conn,$user);
         $bill = mysqli_fetch_assoc(accounting_query($conn, "SELECT * FROM $table WHERE id=$id AND user_id=$user FOR UPDATE"));
         if (!$bill) throw new InvalidArgumentException('Invoice not found for this resident.');
+        billing_require_open_period($conn,$bill['month']);
         $reference = "adjust-$table-$id-$key";
         $request = ['component'=>$component, 'delta_paise'=>$delta, 'reason'=>$reason];
         $prior = mysqli_fetch_assoc(accounting_query($conn, "SELECT detail FROM accounting_events WHERE user_id=$user AND event_type='invoice_adjustment' AND reference='$reference' LIMIT 1"));

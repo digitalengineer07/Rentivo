@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import LoginScreen from './src/screens/LoginScreen';
 import LoginFormScreen from './src/screens/LoginFormScreen';
 import AccountSetupScreen from './src/screens/AccountSetupScreen';
+import TenanciesScreen from './src/screens/TenanciesScreen';
 import AdminDashboardScreen from './src/screens/AdminDashboardScreen';
 import BillingScreen from './src/screens/BillingScreen';
 import ResidentsScreen from './src/screens/ResidentsScreen';
@@ -30,6 +31,7 @@ export default function App() {
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="LoginForm" component={LoginFormScreen} />
         <Stack.Screen name="AccountSetup" component={AccountSetupScreen} />
+        <Stack.Screen name="Tenancies" component={TenanciesScreen} />
         <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
         <Stack.Screen name="Billing" component={BillingScreen} />
         <Stack.Screen name="Residents" component={ResidentsScreen} />

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/accounting.php';
+require_once __DIR__.'/billing_policies.php';
 
 function accounting_event($conn, string $type, int $user, string $reference, array $detail): void {
     $actor = (int)($_SESSION['admin_id'] ?? 0);
@@ -79,6 +80,7 @@ function accounting_post($conn, int $user, string $type, int $id, string $month,
     $time = $time ?? date('H:i:s');
     $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
     if (!$parsed || $parsed->format('Y-m-d') !== $date || $date > date('Y-m-d')) throw new InvalidArgumentException('Invalid payment date.');
+    billing_require_open_period($conn,substr($date,0,7));
     $hash = generate_payment_hash($user, $paid, $reference);
     $stmt = mysqli_prepare($conn, 'INSERT INTO payments (user_id,bill_type,bill_id,month,total_amount,payment_mode,paid_amount,payment_date,payment_time,transaction_id,sys_tx_id,verification_hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
     if (!$stmt) throw new RuntimeException('Cannot prepare receipt.');
@@ -195,7 +197,7 @@ function accounting_onboarding($conn, int $user, $amount, string $mode, string $
         if ($received < 0) throw new InvalidArgumentException('Negative joining payment.');
         if ($received === 0) return true; // No payment evidence means billing mode remains undecided.
         if (!accounting_claim_receipt($conn, $user, $received, $mode, $transaction, $reference)) return false;
-        $rent = accounting_paise($profile['fixed_rent']);
+        $rent = accounting_paise(billing_terms($conn,$profile,substr($profile['joining_date'],0,7),0)['rent']);
         $secPaid = accounting_deposit_paid($conn, $user);
         $depositDue = max(0, accounting_paise($profile['security_deposit']) - $secPaid);
         if (empty($profile['rent_billing_mode']) && $received > $depositDue && $received !== $depositDue + $rent) throw new InvalidArgumentException('Joining payment must cover the deposit, or the deposit plus the first month rent.');
@@ -209,6 +211,7 @@ function accounting_onboarding($conn, int $user, $amount, string $mode, string $
         $billingMode = $profile['rent_billing_mode'] ?? ($left >= $rent && $rent > 0 ? 'advance' : 'arrears');
         if (empty($profile['rent_billing_mode']) && $billingMode === 'advance') {
             $month = (new DateTimeImmutable($profile['joining_date']))->format('F Y');
+            billing_require_open_period($conn,$month);
             $rentDecimal = accounting_decimal($rent);
             $stmt = mysqli_prepare($conn, "INSERT INTO rent(user_id,month,rent_amount,status,due_date) VALUES (?, ?, ?, 'Due', ?)");
             mysqli_stmt_bind_param($stmt, 'isss', $user, $month, $rentDecimal, $profile['joining_date']);

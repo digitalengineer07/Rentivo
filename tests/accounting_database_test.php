@@ -17,6 +17,14 @@ accounting_query($conn, "CREATE TEMPORARY TABLE payments (id INT PRIMARY KEY AUT
 accounting_query($conn, "CREATE TEMPORARY TABLE accounting_events(id INT AUTO_INCREMENT PRIMARY KEY,event_type VARCHAR(50),user_id INT,actor_id INT,reference VARCHAR(100),detail LONGTEXT) ENGINE=InnoDB");
 accounting_query($conn, "CREATE TEMPORARY TABLE accounting_receipts(reference VARCHAR(100) PRIMARY KEY,user_id INT,received DECIMAL(12,2),payment_mode VARCHAR(50),external_reference VARCHAR(100) UNIQUE) ENGINE=InnoDB");
 accounting_query($conn, "CREATE TEMPORARY TABLE accounting_reversals(original_reference VARCHAR(100) PRIMARY KEY,reversal_reference VARCHAR(100),reason VARCHAR(500)) ENGINE=InnoDB");
+accounting_query($conn,"CREATE TEMPORARY TABLE payment_notifications(id INT PRIMARY KEY,user_id INT,status VARCHAR(30))");
+billing_close_period($conn,'2025-12');
+try {
+    billing_require_open_period($conn,'2025-12');
+    throw new LogicException('Closed period accepted');
+} catch (InvalidArgumentException $e) {
+    check('This period has been closed.',$e->getMessage(),'Period locked');
+}
 accounting_query($conn, 'INSERT INTO users(id) VALUES(1),(2),(3),(4)');
 accounting_onboarding($conn, 1, '20000', 'Cash', 'join1', 'join1');
 check('advance', mysqli_fetch_row(accounting_query($conn, 'SELECT rent_billing_mode FROM users WHERE id=1'))[0], 'Two months selects advance mode');
@@ -253,7 +261,6 @@ check('0.00', $final['values']['rent_amount'], 'Final advance invoice has no nex
 require_once __DIR__.'/../website/backend/includes/tenancies.php';
 require_once __DIR__.'/../website/backend/includes/accounting_reports.php';
 accounting_query($conn,"CREATE TEMPORARY TABLE tenancy_settlements(user_id INT PRIMARY KEY,deposit DECIMAL(10,2),wallet DECIMAL(10,2),applied DECIMAL(10,2),refunded DECIMAL(10,2),refund_reference VARCHAR(100) UNIQUE,actor_id INT)");
-accounting_query($conn,"CREATE TEMPORARY TABLE payment_notifications(id INT PRIMARY KEY,user_id INT,status VARCHAR(30))");
 accounting_query($conn,"INSERT INTO users(id) VALUES(91),(92)");
 accounting_onboarding($conn,92,'4500.01','Cash','partial92','partial92');
 check(450001,accounting_deposit_paid($conn,92),'Partial joining deposit');
@@ -287,5 +294,23 @@ try {
     throw new LogicException('Settlement reopened');
 } catch (InvalidArgumentException $e) {
     check(0,accounting_balances($conn,91)['credit_paise'],'Closed tenancy rejects payments');
+}
+check(150000,billing_prorate(310000,'2026-01-17'),'Joining day is included');
+check(10000,billing_prorate(290000,'2024-02-29'),'Leap day rent');
+accounting_query($conn,"INSERT INTO users(id,joining_date,fixed_rent) VALUES(93,'2026-01-17',3100)");
+accounting_event($conn,'joining_proration',93,'2026-01',['paise'=>150000]);
+accounting_onboarding($conn,93,'11500','Cash','join93','join93');
+check('1500.00',accounting_query($conn,'SELECT rent_amount FROM rent WHERE user_id=93')->fetch_row()[0],'Advance joining rent prorated');
+billing_instruction($conn,93,'rent_schedule',['period'=>'2026-02','rent'=>'3500.01']);
+billing_instruction($conn,93,'reading',['period'=>'2026-01','reading'=>'100','rate'=>'8']);
+check('4800.01',accounting_query($conn,'SELECT total_amount FROM electricity WHERE user_id=93')->fetch_row()[0],'Scheduled advance rent in correct month');
+billing_instruction($conn,93,'meter_change',['period'=>'2026-02','opening'=>'2','closing'=>'100']);
+billing_instruction($conn,93,'reading',['period'=>'2026-02','reading'=>'9','rate'=>'8']);
+check('4056.01',accounting_query($conn,'SELECT total_amount FROM electricity WHERE user_id=93 ORDER BY id DESC')->fetch_row()[0],'Replacement uses new opening');
+try {
+    billing_close_period($conn,'2026-01');
+    throw new LogicException('Closed an unreconciled period');
+} catch (InvalidArgumentException $e) {
+    check(true,str_contains($e->getMessage(),'resident'),'Incomplete history prevents period closing');
 }
 echo "$checks total unit and database checks passed\n";

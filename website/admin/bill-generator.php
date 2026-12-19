@@ -1278,26 +1278,10 @@ $admin_user = s($_SESSION['admin']);
 
                 // Store last billed month and auto-select next month
                 window.lastBilledMonth = data.last_month || null;
-                if (window.lastBilledMonth) {
-                    const mNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-                    const parts = window.lastBilledMonth.split(' ');
-                    if (parts.length === 2) {
-                        let mIdx = mNames.indexOf(parts[0]);
-                        let yVal = parseInt(parts[1], 10);
-                        if (mIdx !== -1) {
-                            let nextIdx = (mIdx + 1) % 12;
-                            if (nextIdx === 0) yVal++;
-                            let nextMStr = (nextIdx + 1).toString().padStart(2, '0');
-                            if (document.getElementById('selectMonth').querySelector(`option[value="${nextMStr}"]`)) {
-                                document.getElementById('selectMonth').value = nextMStr;
-                            }
-                            if (document.getElementById('selectYear').querySelector(`option[value="${yVal}"]`)) {
-                                document.getElementById('selectYear').value = yVal.toString();
-                            }
-                            updateMonthField();
-                        }
-                    }
-                }
+                const [year, month] = data.bill_month.split('-');
+                document.getElementById('selectYear').value = year;
+                document.getElementById('selectMonth').value = month;
+                updateMonthField();
 
                 // Handle Advance Wallet (Auto-Credit applied backend)
                 const balanceDiv = document.getElementById('infoBalance');
@@ -1337,19 +1321,19 @@ $admin_user = s($_SESSION['admin']);
             const total = elecCost + rent + maint + dues + extra;
 
             document.getElementById('calcUnits').textContent = units;
-            document.getElementById('calcElectricity').textContent = '₹' + Math.round(elecCost).toLocaleString('en-IN');
+            document.getElementById('calcElectricity').textContent = '₹' + elecCost.toLocaleString('en-IN', {maximumFractionDigits: 2});
             document.getElementById('calcRent').textContent = '₹' + rent.toLocaleString('en-IN');
             document.getElementById('calcMaintenance').textContent = '₹' + maint.toLocaleString('en-IN');
             document.getElementById('calcDues').textContent = '₹' + dues.toLocaleString('en-IN');
 
             if (extra > 0) {
                 document.getElementById('extraChargesDiv').style.display = 'flex';
-                document.getElementById('calcExtraCharges').textContent = '₹' + Math.round(extra).toLocaleString('en-IN');
+                document.getElementById('calcExtraCharges').textContent = '₹' + extra.toLocaleString('en-IN', {maximumFractionDigits: 2});
             } else {
                 document.getElementById('extraChargesDiv').style.display = 'none';
             }
 
-            document.getElementById('calcTotal').textContent = '₹' + Math.round(total).toLocaleString('en-IN');
+            document.getElementById('calcTotal').textContent = '₹' + total.toLocaleString('en-IN', {maximumFractionDigits: 2});
             
             if (curr > 0 && curr >= prev) {
                 updateSteps(3); // Bill Summary active

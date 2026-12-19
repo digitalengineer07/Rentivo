@@ -123,6 +123,9 @@ const AdminDashboardScreen = ({ navigation }) => {
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Quick Actions</Text>
         </View>
+        <TouchableOpacity style={{ paddingVertical: 14 }} onPress={() => navigation.navigate('Tenancies')}>
+          <Text style={{ color: '#624BFF', fontSize: 16, fontWeight: '700' }}>Properties &amp; Settlements ›</Text>
+        </TouchableOpacity>
         <View style={styles.actionsRow}>
           <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('Billing')}>
             <View style={styles.actionIconWrapper}>

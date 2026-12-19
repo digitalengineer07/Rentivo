@@ -7,6 +7,17 @@ const directoryUrl = process.env.EXPO_PUBLIC_RMS_DIRECTORY_URL?.replace(/\/+$/, 
 const developmentUrl = Platform.OS === 'android'
   ? 'http://10.0.2.2/renter-system/website'
   : 'http://127.0.0.1/renter-system/website';
+export const localVerification = __DEV__ && /^http:\/\/(127\.0\.0\.1|10\.0\.2\.2):8790$/.test(directoryUrl || '');
+
+export async function verifyLandlord(payload) {
+  if (!localVerification) throw new Error('Local verification is unavailable.');
+  return (await axios.post(directoryUrl + '/api/workspaces/verify.php', payload, { timeout: 20000 })).data;
+}
+
+function deviceUrl(url) {
+  return localVerification && directoryUrl.startsWith('http://10.0.2.2:') ? url.replace('http://127.0.0.1:', 'http://10.0.2.2:') : url;
+}
+
 export const workspaceLookupEnabled = Boolean(directoryUrl);
 let workspaceUrl;
 let session;
@@ -40,7 +51,7 @@ export async function findWorkspace(input) {
   // Use an unauthenticated client. The directory never receives account credentials.
   const { data } = await axios.get(directoryUrl + '/api/workspaces/lookup.php', { params: { id }, timeout: 10000 });
   if (data?.id !== id || !validBaseUrl(data.url)) throw new Error('The directory returned an invalid workspace.');
-  return data;
+  return { ...data, url: deviceUrl(data.url) };
 }
 
 async function postAccountSetup(workspace, action, details) {
@@ -57,7 +68,7 @@ export async function signupWorkspace(details) {
     const { data } = await axios.post(directoryUrl + '/api/workspaces/signup-directory.php',
       { activation_code: details.activation_code }, { timeout: 10000 });
     if (!validBaseUrl(data?.url)) throw new Error('The directory returned an invalid workspace.');
-    workspace = { url: data.url };
+    workspace = { url: deviceUrl(data.url) };
   }
   const result = await postAccountSetup(workspace, 'signup.php', details);
   const { id } = result;

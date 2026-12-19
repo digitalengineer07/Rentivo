@@ -81,7 +81,9 @@ def create_schema(index):
             password VARCHAR(255), room_no INT, status VARCHAR(10), last_login DATETIME, must_change_password INT DEFAULT 1,
             profile_pic VARCHAR(255), advance_payment DECIMAL(12,2) DEFAULT 0, phone VARCHAR(20), fixed_rent DECIMAL(12,2) DEFAULT 100,
             fixed_maintenance DECIMAL(12,2) DEFAULT 0, rent_billing_mode VARCHAR(10) DEFAULT 'arrears',
-            pending_adjustment DECIMAL(12,2) DEFAULT 0, base_reading INT DEFAULT 0) ENGINE=InnoDB;
+            pending_adjustment DECIMAL(12,2) DEFAULT 0, base_reading INT DEFAULT 0, joining_date DATE DEFAULT '2026-01-01') ENGINE=InnoDB;
+        CREATE TABLE accounting_events(id INT AUTO_INCREMENT PRIMARY KEY,user_id INT,event_type VARCHAR(50),
+            reference VARCHAR(100),detail LONGTEXT) ENGINE=InnoDB;
         CREATE TABLE rent (id INT PRIMARY KEY,user_id INT, month VARCHAR(20),rent_amount DECIMAL(12,2)) ENGINE=InnoDB;
         CREATE TABLE electricity (id INT PRIMARY KEY,user_id INT, month VARCHAR(20),total_amount DECIMAL(12,2),current_reading INT) ENGINE=InnoDB;
         CREATE TABLE payments (id INT PRIMARY KEY,user_id INT,bill_id INT,bill_type VARCHAR(20),

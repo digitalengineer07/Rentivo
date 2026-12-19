@@ -45,6 +45,7 @@ const BillingScreen = ({ navigation }) => {
 
   const selectRenter = (renter) => {
     setSelectedRenter(renter);
+    if (renter.bill_month) setBillPeriod(renter.bill_month);
     setRent(renter.fixed_rent.toString());
     setMaintenance(renter.fixed_maintenance.toString());
     setCurrentReading('');

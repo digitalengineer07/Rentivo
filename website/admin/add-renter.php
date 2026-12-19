@@ -61,10 +61,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['error'] = $failure->getMessage();
                     header('Location: add-renter.php'); exit;
                 }
-                $validReceipt = $receivedPaise >= 0 && ($receivedPaise <= $depositPaise || $receivedPaise === $depositPaise + $rentPaise);
+                $prorate = isset($_POST['prorate']);
+                $firstRent = $prorate ? billing_prorate($rentPaise,$joining_input ?: date('Y-m-d')) : $rentPaise;
+                $validReceipt = $receivedPaise >= 0 && ($receivedPaise <= $depositPaise || $receivedPaise === $depositPaise + $firstRent);
                 if ($rentPaise <= 0 || $maintenancePaise < 0 || $base_reading < 0 || $depositPaise < 0 || max($depositPaise,$rentPaise,$maintenancePaise) > 9999999999 ||
                     !$validReceipt) {
-                    $_SESSION['error'] = 'Enter positive rent, valid charges, and an initial payment of zero, a partial deposit, full deposit (₹' . accounting_decimal($depositPaise) . '), or deposit + 1st month rent (₹' . accounting_decimal($depositPaise + $rentPaise) . ').';
+                    $_SESSION['error'] = 'Enter positive rent, valid charges, and an initial payment of zero, a partial deposit, full deposit (₹' . accounting_decimal($depositPaise) . '), or deposit + 1st month rent (₹' . accounting_decimal($depositPaise + $firstRent) . ').';
                     header('Location: add-renter.php');
                     exit;
                 }
@@ -99,6 +101,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         accounting_query($conn,"UPDATE users SET unit_id=$unitId WHERE id=$new_id");
                     }
                     $sys_tx_id = 'SYS_ONB_' . bin2hex(random_bytes(10));
+                    billing_require_open_period($conn,substr($joining_date,0,7));
+                    if ($prorate) {
+                        accounting_event($conn,'joining_proration',$new_id,substr($joining_date,0,7),['paise'=>$firstRent,'joining'=>$joining_date]);
+                    }
                     accounting_onboarding($conn, $new_id, $total_collected, 'Cash/Offline', $sys_tx_id, $sys_tx_id);
                     if ($depositPaise === 0 && $receivedPaise === 0) {
                         accounting_query($conn,"UPDATE users SET onboarding_completed=1,rent_billing_mode='arrears',
@@ -387,6 +393,7 @@ $admin_user = s($_SESSION['admin']);
                                 <p style="font-size: 11px; color: var(--text-gray); margin-top: 8px;">Fixed monthly maintenance for this renter.</p>
                             </div>
                             <div class="form-group">
+                                <label><input type="checkbox" name="prorate" style="width:auto"> Prorate first rent by occupied days, including joining day</label>
                                 <label>Security Deposit Target</label>
                                 <div style="position: relative; display: flex; align-items: center;">
                                     <span style="position: absolute; left: 16px; font-size: 15px; color: #94A3B8; font-weight: 600; pointer-events: none;">₹</span>
@@ -484,7 +491,11 @@ function confirmSubmission(e) {
     const totalPayment = paise('totalPaymentInput');
     const securityDeposit = paise('secDepositInput');
     const fixedRent = paise('fixedRentInput');
-    const expectedFull = securityDeposit + fixedRent;
+    const day = document.querySelector('[name="joining_date"]').valueAsDate;
+    const days = day && new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth()+1, 0)).getUTCDate();
+    const firstRent = day && document.querySelector('[name="prorate"]').checked
+        ? Math.round(fixedRent * (days - day.getUTCDate() + 1) / days) : fixedRent;
+    const expectedFull = securityDeposit + firstRent;
     
     if (totalPayment > securityDeposit && totalPayment !== expectedFull) {
         const fmtTotal = (totalPayment / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

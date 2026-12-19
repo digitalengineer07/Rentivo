@@ -1,7 +1,9 @@
 <?php
 if (PHP_SAPI !== 'cli-server' || getenv('RMS_ENV') !== 'development' ||
     ($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1' ||
-    'http://'.($_SERVER['HTTP_HOST'] ?? '') !== getenv('RMS_APP_URL')) {
+    !in_array('http://'.($_SERVER['HTTP_HOST'] ?? ''), [
+        getenv('RMS_APP_URL'), str_replace('127.0.0.1', '10.0.2.2', getenv('RMS_APP_URL'))
+    ], true)) {
     http_response_code(403);
     exit;
 }
@@ -12,6 +14,25 @@ if (!preg_match('~^/[a-zA-Z0-9_./-]*$~D',$path) || str_contains($path,'/.') ||
     exit;
 }
 $directory = !getenv('RMS_WORKSPACE');
+if ($directory && $path === '/api/workspaces/verify.php') {
+    require_once __DIR__.'/local_verification.php';
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/json')) {
+        http_response_code(405);
+        exit;
+    }
+    try {
+        $input = json_decode(file_get_contents('php://input',false,null,0,2048),true);
+        $value = isset($input['email']) ? ['challenge'=>local_challenge($input['email'])]
+            : local_verify($input['challenge'] ?? '', $input['otp'] ?? '');
+        echo json_encode($value);
+    } catch (Throwable $error) {
+        http_response_code(400);
+        echo json_encode(['message'=>$error instanceof InvalidArgumentException ? $error->getMessage() : 'Verification unavailable.']);
+    }
+    return true;
+}
 if ($directory && !in_array($path,['/api/workspaces/signup-directory.php','/api/workspaces/lookup.php'],true)
     && !str_starts_with($path,'/assets/')) {
     if ($path !== '/') { http_response_code(404); exit; }
@@ -21,5 +42,11 @@ if ($directory && !in_array($path,['/api/workspaces/signup-directory.php','/api/
 if (!$directory && $path === '/register') {
     require __DIR__.'/local_signup.php';
     return true;
+}
+$file = getenv('RMS_LOCAL_PAYEE_FILE');
+if ($file && is_file($file)) {
+    $settings = json_decode(file_get_contents($file),true,512,JSON_THROW_ON_ERROR);
+    putenv('RMS_UPI_PAYEE='.$settings['payee']);
+    putenv('RMS_PROPERTY_NAME='.$settings['name']);
 }
 return false;

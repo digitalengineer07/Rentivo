@@ -2,11 +2,30 @@ import React, { useRef, useState } from 'react';
 import { Keyboard, StyleSheet, Text } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { AuthButton, AuthField, AuthLayout, AuthNotice } from '../components/AuthLayout';
-import { activateResident, findWorkspace, normalizeLandlordId, rememberLandlord, selectWorkspace, setSession, signupWorkspace, workspaceLookupEnabled } from '../api';
+import { localVerification, verifyLandlord, activateResident, findWorkspace, normalizeLandlordId, rememberLandlord, selectWorkspace, setSession, signupWorkspace, workspaceLookupEnabled } from '../api';
 
 export default function AccountSetupScreen({ route, navigation }) {
   const admin = route.params?.role === 'admin';
   const [landlordId, setLandlordId] = useState(route.params?.landlordId || '');
+  const [email, setEmail] = useState('');
+  const [challenge, setChallenge] = useState('');
+  const [otp, setOtp] = useState('');
+  const verify = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await verifyLandlord(challenge ? { challenge, otp } : { email });
+      if (result.challenge) setChallenge(result.challenge);
+      else setCode(result.activation_code);
+    } catch (failure) {
+      setError(failure.response?.data?.message || failure.message);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  };
   const [code, setCode] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -72,6 +91,17 @@ export default function AccountSetupScreen({ route, navigation }) {
     }
   };
 
+  if (admin && localVerification && !code && !created) {
+    return <AuthLayout admin title="Verify landlord account" onBack={() => navigation.goBack()}
+      description={challenge ? 'Read the six-digit code in your local MalikSync outbox.' : 'Enter your development email.'}>
+      {challenge ? <AuthField label="Verification code" icon="key-outline" maxLength={6} value={otp} onChangeText={setOtp} />
+        : <AuthField label="Email" icon="mail-outline" autoCapitalize="none" value={email} onChangeText={setEmail} />}
+      <AuthNotice error>{error}</AuthNotice>
+      <AuthButton busy={busy} title={challenge ? 'Verify' : 'Request code'} onPress={verify} />
+      {!!challenge && <AuthButton secondary title="Start again" onPress={() => { setOtp(''); setChallenge(''); }} />}
+    </AuthLayout>;
+  }
+
   if (created) {
     const continueToDashboard = () => {
       selectWorkspace(created.workspace);
@@ -103,15 +133,15 @@ export default function AccountSetupScreen({ route, navigation }) {
     <AuthLayout
       admin={admin}
       title={admin ? 'Create landlord account' : 'Set up resident account'}
-      description={admin ? 'Use the private activation code issued for your workspace.' : 'Use the one-time invite code from your landlord to set your password.'}
+      description={admin && localVerification ? 'Choose your credentials.' : admin ? 'Use the private activation code issued for your workspace.' : 'Use the one-time invite code from your landlord to set your password.'}
       onBack={() => navigation.goBack()}
     >
       {!admin && (
         <AuthField label="Landlord ID" icon="business-outline" placeholder="7K4M2Q"
           value={landlordId} onChangeText={setLandlordId} autoCapitalize="characters" maxLength={13} editable={!busy} />
       )}
-      <AuthField label={admin ? 'Private activation code' : 'One-time invite code'} icon="key-outline"
-        value={code} onChangeText={setCode} maxLength={48} secureTextEntry editable={!busy} />
+      {!(admin && localVerification) && <AuthField label={admin ? 'Private activation code' : 'One-time invite code'} icon="key-outline"
+        value={code} onChangeText={setCode} maxLength={48} secureTextEntry editable={!busy} />}
       {admin && (
         <AuthField label="Username" icon="person-outline" value={username} onChangeText={setUsername}
           autoComplete="username" maxLength={50} editable={!busy} />

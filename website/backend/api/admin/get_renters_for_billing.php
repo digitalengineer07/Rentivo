@@ -34,6 +34,7 @@ if (!$decoded || !isset($decoded['id']) || $decoded['role'] !== 'admin') {
     exit;
 }
 
+require_once __DIR__.'/../../includes/billing.php';
 try {
     $query = "
         SELECT 
@@ -43,12 +44,7 @@ try {
             u.phone, 
             u.fixed_rent, 
             u.fixed_maintenance, u.rent_billing_mode, 
-            u.pending_adjustment, 
-            COALESCE(
-                (SELECT current_reading FROM electricity e WHERE e.user_id = u.id ORDER BY id DESC LIMIT 1), 
-                u.base_reading, 
-                0
-            ) as last_reading
+            u.base_reading,u.joining_date
         FROM users u 
         WHERE u.status = 'active'
         ORDER BY u.name ASC
@@ -59,16 +55,18 @@ try {
 
     if ($result) {
         while ($row = mysqli_fetch_assoc($result)) {
+            $next = billing_next($conn,$row);
             $renters[] = [
+                'bill_month'=>$next['month'],
                 'id' => (int)$row['id'],
                 'name' => $row['name'],
                 'room_no' => $row['room_no'],
                 'phone' => $row['phone'],
-                'fixed_rent' => (float)$row['fixed_rent'],
-                'fixed_maintenance' => (float)$row['fixed_maintenance'],
+                'fixed_rent' => $next['rent'],
+                'fixed_maintenance' => $row['fixed_maintenance'],
                 'pending_adjustment' => 0,
                 'rent_billing_mode' => $row['rent_billing_mode'], // Dues
-                'last_reading' => (int)$row['last_reading']
+                'last_reading' => $next['previous']
             ];
         }
     }
