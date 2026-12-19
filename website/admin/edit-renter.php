@@ -59,7 +59,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $emg_addr = empty($_POST['emergency_contact_address']) ? null : $_POST['emergency_contact_address'];
         
         $billing_mode = $_POST['rent_billing_mode'] ?? '';
-        if (!in_array($billing_mode, ['advance', 'arrears'], true)) {
+        if ($user['status'] !== 'active') {
+            $error = 'Former resident details are archived.';
+        } elseif (!empty($user['unit_id']) && ($room_no !== (string)$user['room_no'] || $joining_date !== $user['joining_date'])) {
+            $error = 'Unit and start date belong to the tenancy. Create a new tenancy for a move.';
+        } elseif (!in_array($billing_mode, ['advance', 'arrears'], true)) {
             $error = 'Choose the rent billing mode.';
         } elseif ($has_bills && !empty($user['rent_billing_mode']) && $billing_mode !== $user['rent_billing_mode']) {
             $error = 'Billing mode cannot change after invoices exist; a documented rent adjustment is required.';

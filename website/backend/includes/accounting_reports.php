@@ -5,18 +5,29 @@ function accounting_report($conn, ?string $period = null): array {
     $period = $period === null ? null : accounting_month($period);
     $fields = ['amount','rent_amount','maintenance','extra_charges','dues'];
     $billed = $paid = array_fill_keys($fields, 0);
-    $invoices = [];
+    $invoices = $paidByBill = $openByUser = [];
+    $payments = accounting_query($conn, "SELECT user_id, bill_id,
+        CASE WHEN bill_type='rent' THEN 'rent' ELSE 'electricity' END AS source_table,
+        SUM(paid_amount - CASE WHEN adjustment_type='extra'
+            THEN GREATEST(0,COALESCE(adjustment_amount,0)) ELSE 0 END) AS applied
+        FROM payments WHERE bill_type IN ('electricity','elec_rent','rent')
+        GROUP BY user_id,bill_id,source_table");
+    foreach ($payments as $payment) {
+        $paidByBill[$payment['user_id']][$payment['source_table']][$payment['bill_id']] = accounting_paise($payment['applied']);
+    }
     foreach (['rent','electricity'] as $table) {
         $rows = accounting_query($conn, "SELECT * FROM $table");
         while ($bill = mysqli_fetch_assoc($rows)) {
             $month = accounting_month($bill['month']);
-            $amountPaid = accounting_bill_paid($conn, (int)$bill['user_id'], $table, (int)$bill['id']);
+            $uid = (int)$bill['user_id'];
+            $amountPaid = $paidByBill[$uid][$table][$bill['id']] ?? 0;
             if ($table === 'rent') $bill = array_merge(array_fill_keys($fields, '0'), $bill);
             $remaining = accounting_components($bill, $amountPaid);
             foreach ($fields as $key) {
                 $chargeMonth = $key === 'rent_amount' && !empty($bill['rent_month']) ? accounting_month($bill['rent_month']) : $month;
                 if ($period !== null && $chargeMonth !== $period) continue;
                 $charge = accounting_paise($bill[$key] ?? 0);
+                $openByUser[$uid] = ($openByUser[$uid] ?? 0) + $remaining[$key];
                 $billed[$key] += $charge;
                 $paid[$key] += $charge - $remaining[$key];
             }
@@ -34,19 +45,22 @@ function accounting_report($conn, ?string $period = null): array {
         if ($p['bill_type'] === 'security_deposit') $deposits += $amount;
         if ($p['bill_type'] === 'advance') $advanceReceipts += $amount;
     }
-    $gross = $net = $wallet = $dueResidents = 0;
+    $former = $gross = $net = $wallet = $dueResidents = 0;
     $active = [];
-    $users = accounting_query($conn, "SELECT id,advance_payment FROM users WHERE status='active'");
+    $users = accounting_query($conn, "SELECT id,status,advance_payment FROM users");
     while ($u = mysqli_fetch_assoc($users)) {
         $uid = (int)$u['id'];
-        $active[$uid] = true;
-        $balance = accounting_balances($conn, $uid, $period);
-        $gross += $balance['gross_paise'];
-        $net += $balance['net_paise'];
-        $wallet += $balance['credit_paise'];
-        if ($balance['net_paise'] > 0) $dueResidents++;
+        $due = $openByUser[$uid] ?? 0;
+        $credit = max(0, accounting_paise($u['advance_payment']));
+        $outstanding = max(0, $due - ($period === null ? $credit : 0));
+        if ($u['status'] === 'active') $active[$uid] = true;
+        else $former += $outstanding;
+        $gross += $due;
+        $net += $outstanding;
+        $wallet += $credit;
+        if ($outstanding > 0) $dueResidents++;
     }
-    return ['billed'=>$billed,'applied'=>$paid,'cash_paise'=>$cash,'deposit_receipts_paise'=>$deposits,
+    return ['former_paise'=>$former,'active_paise'=>$net-$former,'billed'=>$billed,'applied'=>$paid,'cash_paise'=>$cash,'deposit_receipts_paise'=>$deposits,
         'advance_receipts_paise'=>$advanceReceipts,'gross_paise'=>$gross,'net_paise'=>$net,'wallet_paise'=>$wallet,
         'due_residents'=>$dueResidents,'active_users'=>$active,'invoices'=>$invoices];
 }

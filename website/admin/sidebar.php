@@ -42,6 +42,9 @@ if (!isset($current_page)) {
         <a href="manage-renters.php" class="nav-item <?php echo (in_array($current_page, ['manage-renters.php', 'view-renter.php', 'edit-renter.php', 'payment-history.php', 'user-history.php'])) ? 'active' : ''; ?>">
             <i class='bx bx-user'></i> Manage Residents
         </a>
+        <a href="tenancies.php" class="nav-item <?= $current_page === 'tenancies.php' ? 'active' : '' ?>">
+            <i class="bx bx-buildings"></i> Properties &amp; Settlements
+        </a>
         <a href="resident-invites.php" class="nav-item <?= $current_page === 'resident-invites.php' ? 'active' : '' ?>">
             <i class='bx bx-envelope'></i> Resident Invites
         </a>

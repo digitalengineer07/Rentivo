@@ -81,11 +81,18 @@ if ($rent_search !== '') {
 // Rent Due Grid: Display amount which renter do not paid (rent + eval + maintenance = total_amount)
 $rent_history_sql = "
     SELECT 
-        r.id as bill_id, u.id as user_id, u.name as renter_name, u.room_no, r.month, r.rent_amount, r.total_amount,
+        r.id as bill_id, u.id as user_id, u.name as renter_name, u.room_no, r.month, r.rent_amount,
+        GREATEST(0, r.total_amount - COALESCE((
+            SELECT SUM(p.paid_amount - CASE WHEN p.adjustment_type='extra'
+                THEN GREATEST(0,COALESCE(p.adjustment_amount,0)) ELSE 0 END)
+            FROM payments p WHERE p.user_id=r.user_id AND p.bill_id=r.id
+              AND p.bill_type IN ('electricity','elec_rent')
+        ),0)) AS remaining_amount,
         r.status as rent_status
     FROM electricity r
     JOIN users u ON r.user_id = u.id
     $rh_where
+    HAVING remaining_amount > 0
     ORDER BY u.name ASC
     LIMIT $limit OFFSET $offset
 ";
@@ -515,6 +522,9 @@ $recent_transactions = mysqli_query($conn, $unified_tx_sql);
             </div>
             <div class="kpi-value" style="color: #EF4444;">₹<?php echo format_inr($total_dues_total); ?></div>
             <div class="kpi-label">Total Dues</div>
+            <?php if ($financial['former_paise'] > 0): ?>
+                <small>Includes ₹<?= format_inr($financial['former_paise'] / 100) ?> from former residents</small>
+            <?php endif; ?>
         </div>
         <div class="kpi-card hover-lift">
             <div class="kpi-header">
@@ -898,7 +908,7 @@ $recent_transactions = mysqli_query($conn, $unified_tx_sql);
                                     </a>
                                     <div style="font-size: 10px; color: var(--text-gray);">Room <?php echo s($row['room_no']); ?> | <?php echo s($row['month']); ?></div>
                                 </td>
-                                <td>₹<?php echo format_inr($row['total_amount']); ?></td>
+                                <td>₹<?php echo format_inr($row['remaining_amount']); ?></td>
                                 <td>₹0</td>
                                 <td>
                                     <span class="badge badge-due" style="background: #FEE2E2; color: #EF4444;">Due</span>
@@ -906,7 +916,7 @@ $recent_transactions = mysqli_query($conn, $unified_tx_sql);
                                 <td>
                                     <div style="display: flex; gap: 5px;">
                                         <a href="slip.php?elec_id=<?php echo $row['bill_id']; ?>" target="_blank" class="btn-outline" style="padding: 4px 8px; font-size: 10px;"><i class='bx bx-file'></i> Slip</a>
-                                        <button onclick="openPaymentModal('electricity', <?php echo $row['bill_id']; ?>, <?php echo $row['total_amount']; ?>, '<?php echo addslashes($row['month']); ?>')" class="btn-primary" style="padding: 4px 8px; font-size: 10px;"><i class='bx bx-check-circle'></i> Mark Paid</button>
+                                        <button onclick="openPaymentModal('electricity', <?php echo $row['bill_id']; ?>, <?php echo $row['remaining_amount']; ?>, '<?php echo addslashes($row['month']); ?>')" class="btn-primary" style="padding: 4px 8px; font-size: 10px;"><i class='bx bx-check-circle'></i> Mark Paid</button>
                                     </div>
                                 </td>
                             </tr>
@@ -929,13 +939,13 @@ $recent_transactions = mysqli_query($conn, $unified_tx_sql);
                             <span class="badge" style="background: #FEE2E2; color: #EF4444; height: 100%;">Due</span>
                         </div>
                         <div style="display: flex; justify-content: space-between; font-size: 13px;">
-                            <span>Due Amount: <strong style="color: #EF4444;">₹<?php echo format_inr($row['total_amount']); ?></strong></span>
+                            <span>Due Amount: <strong style="color: #EF4444;">₹<?php echo format_inr($row['remaining_amount']); ?></strong></span>
                             <span style="font-weight: 600;">Bill: <?php echo $row['month']; ?></span>
                         </div>
                         <div class="rent-history-details">
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
                                 <a href="slip.php?elec_id=<?php echo $row['bill_id']; ?>" class="btn-outline" style="justify-content: center; font-size: 12px; padding: 10px;">View Slip</a>
-                                <button onclick="openPaymentModal('electricity', <?php echo $row['bill_id']; ?>, <?php echo $row['total_amount']; ?>, '<?php echo addslashes($row['month']); ?>')" class="btn-primary" style="justify-content: center; font-size: 12px; padding: 10px; width: 100%;">Mark Paid</button>
+                                <button onclick="openPaymentModal('electricity', <?php echo $row['bill_id']; ?>, <?php echo $row['remaining_amount']; ?>, '<?php echo addslashes($row['month']); ?>')" class="btn-primary" style="justify-content: center; font-size: 12px; padding: 10px; width: 100%;">Mark Paid</button>
                             </div>
                         </div>
                     </div>

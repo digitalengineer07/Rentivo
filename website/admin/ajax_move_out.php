@@ -45,6 +45,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$resident || $resident['status'] !== 'active' || $move_out_date < $resident['joining_date']) {
                 throw new InvalidArgumentException('Invalid move-out date or tenancy.');
             }
+            $last = accounting_query($conn,"SELECT month,rent_month,rent_amount FROM electricity WHERE user_id=$user_id ORDER BY id DESC LIMIT 1 FOR UPDATE")->fetch_assoc();
+            $next = $last ? (new DateTimeImmutable(accounting_month($last['month']).'-01'))->modify('+1 month')->format('Y-m')
+                          : substr($resident['joining_date'],0,7);
+            $departure = substr($move_out_date,0,7);
+            if ($next > '' && $next < $departure) {
+                throw new InvalidArgumentException('Bill all months before the departure month first.');
+            }
+            if ($last && (accounting_month($last['month']) > $departure ||
+                ($last['rent_month'] && accounting_month($last['rent_month']) > $departure && accounting_paise($last['rent_amount']) > 0))) {
+                throw new InvalidArgumentException('Correct charges after the departure month before move-out.');
+            }
             $stmt = mysqli_prepare($conn, "UPDATE users SET status='inactive', move_out_date=? WHERE id=? AND status='active'");
             if (!$stmt) throw new RuntimeException('Unable to prepare move-out.');
             mysqli_stmt_bind_param($stmt, 'si', $move_out_date, $user_id);
@@ -61,6 +72,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         
         echo json_encode(['success' => true, 'message' => 'Renter successfully moved out. A thank you email has been sent to them.']);
+    } catch (InvalidArgumentException $error) {
+        echo json_encode(['success'=>false,'error'=>$error->getMessage()]);
     } catch (Throwable $error) {
         error_log('Move-out update failed: ' . $error->getMessage());
         echo json_encode(['success' => false, 'error' => 'Unable to update renter.']);

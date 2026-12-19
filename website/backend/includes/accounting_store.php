@@ -10,7 +10,15 @@ function accounting_event($conn, string $type, int $user, string $reference, arr
     if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Unable to save accounting audit event.');
 }
 
+// The caller holds the resident row lock. A locking read sees a concurrent close.
+function accounting_require_open_tenancy($conn, int $user): void {
+    if (accounting_query($conn,"SELECT id FROM accounting_events WHERE user_id=$user AND event_type='settlement' LIMIT 1 FOR UPDATE")->num_rows) {
+        throw new InvalidArgumentException('This tenancy has a recorded final settlement.');
+    }
+}
+
 function accounting_claim_receipt($conn, int $user, int $received, string $mode, string $external, string $reference): bool {
+    accounting_require_open_tenancy($conn,$user);
     if ($reference === '' || strlen($reference) > 100) throw new InvalidArgumentException('Invalid receipt reference.');
     $ref = mysqli_real_escape_string($conn, $reference);
     $external = trim($external);
@@ -138,7 +146,7 @@ function accounting_deposit_paid($conn, int $user): int {
     $depositPaid = accounting_paise($row[0]);
     if ($depositPaid === 0) {
         $legacy = mysqli_fetch_row(accounting_query($conn, "SELECT COALESCE(SUM(paid_amount),0) FROM payments WHERE user_id=$user AND bill_type='advance' AND bill_id=0 AND payment_mode NOT LIKE '%Extra%' AND sys_tx_id LIKE 'SYS_REC_%'"));
-        if ($legacy && (float)$legacy[0] > 0) {
+        if ($legacy && accounting_paise($legacy[0]) > 0) {
             $depositPaid = accounting_paise($legacy[0]);
         }
     }
@@ -163,6 +171,10 @@ function accounting_record_deposit($conn, int $user, $amount, string $mode, stri
         $date = $date ?? date('Y-m-d');
         $time = $time ?? date('H:i:s');
         accounting_post($conn, $user, 'security_deposit', 0, 'Security Deposit', $received, $mode, $received, $tx, $reference, $date, $time);
+        if ($paid + $received === $target && $mode !== 'Historical Deposit' && $target > 0) {
+            accounting_query($conn,"UPDATE users SET billing_mode_source=IF(rent_billing_mode IS NULL,'deposit payment',billing_mode_source),
+                rent_billing_mode=COALESCE(rent_billing_mode,'arrears') WHERE id=$user");
+        }
         if (($paid + $received) >= $target && $target > 0) {
             accounting_query($conn, "UPDATE users SET onboarding_completed=1 WHERE id=$user");
         }
@@ -186,9 +198,13 @@ function accounting_onboarding($conn, int $user, $amount, string $mode, string $
         $rent = accounting_paise($profile['fixed_rent']);
         $secPaid = accounting_deposit_paid($conn, $user);
         $depositDue = max(0, accounting_paise($profile['security_deposit']) - $secPaid);
-        if (empty($profile['rent_billing_mode']) && !in_array($received, [$depositDue, $depositDue + $rent], true)) throw new InvalidArgumentException('Joining payment must cover the deposit, or the deposit plus the first month rent.');
+        if (empty($profile['rent_billing_mode']) && $received > $depositDue && $received !== $depositDue + $rent) throw new InvalidArgumentException('Joining payment must cover the deposit, or the deposit plus the first month rent.');
         $sec = min($received, max(0, accounting_paise($profile['security_deposit']) - $secPaid));
         if ($sec > 0) accounting_post($conn, $user, 'security_deposit', 0, 'Security Deposit', $sec, $mode, $sec, $transaction, $reference);
+        if ($received < $depositDue && empty($profile['rent_billing_mode'])) {
+            accounting_event($conn,'security_deposit',$user,$reference,['amount'=>accounting_decimal($sec),'mode'=>$mode]);
+            return true;
+        }
         $left = $received - $sec;
         $billingMode = $profile['rent_billing_mode'] ?? ($left >= $rent && $rent > 0 ? 'advance' : 'arrears');
         if (empty($profile['rent_billing_mode']) && $billingMode === 'advance') {
@@ -231,7 +247,9 @@ function accounting_reverse_receipt($conn, int $paymentId, string $reason): void
         if (!$row) throw new RuntimeException('Receipt not found.');
         $user = (int)$row['user_id'];
         $profile = mysqli_fetch_assoc(accounting_query($conn, "SELECT advance_payment FROM users WHERE id=$user FOR UPDATE"));
+        accounting_require_open_tenancy($conn,$user);
         $original = $row['sys_tx_id'] ?: 'legacy-row-' . $paymentId;
+        if ($row['payment_mode'] === 'Settlement') throw new InvalidArgumentException('Settlements require a separate correction.');
         if (strpos($original, 'REV-') === 0) throw new RuntimeException('A reversal cannot itself be reversed.');
         $ref = mysqli_real_escape_string($conn, $original);
         if (mysqli_num_rows(accounting_query($conn, "SELECT original_reference FROM accounting_reversals WHERE original_reference='$ref'"))) throw new RuntimeException('Receipt has already been reversed.');

@@ -10,6 +10,10 @@ if (!isset($_SESSION['admin'])) {
     exit;
 }
 
+require_once __DIR__.'/../backend/includes/tenancies.php';
+$units = tenancy_units($conn);
+$unitId = (int)($_POST['unit_id'] ?? 0);
+$unit = array_column($units,null,'id')[$unitId] ?? null;
 $success = "";
 $error = $_SESSION['error'] ?? '';
 unset($_SESSION['error']);
@@ -45,7 +49,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $rentPaise = accounting_paise($_POST['fixed_rent'] ?? '0');
                     $maintenancePaise = accounting_paise($_POST['fixed_maintenance'] ?? '0');
                     $depositInput = trim($_POST['security_deposit'] ?? '');
-                    $depositPaise = $depositInput === '' ? $rentPaise : accounting_paise($depositInput);
+                    if ($units && (!$unit || $unit['occupant'] !== null)) throw new InvalidArgumentException('Select an available unit.');
+                    if ($unit) $room_no = $unit['room_no'];
+                    $depositPaise = $depositInput === '' ? tenancy_deposit($unit ?? [],$rentPaise,$maintenancePaise) : accounting_paise($depositInput);
                     $joining_input = $_POST['joining_date'] ?? date('Y-m-d');
                     if ($joining_input !== '') {
                         $joining_check = DateTimeImmutable::createFromFormat('!Y-m-d', $joining_input);
@@ -55,10 +61,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['error'] = $failure->getMessage();
                     header('Location: add-renter.php'); exit;
                 }
-                $validJoiningAmounts = [0, $depositPaise, $depositPaise + $rentPaise];
-                if ($rentPaise <= 0 || $maintenancePaise < 0 || $base_reading < 0 || $depositPaise < 0 ||
-                    !in_array($receivedPaise, $validJoiningAmounts, true)) {
-                    $_SESSION['error'] = 'Enter positive rent, valid charges, and an initial payment of either zero (₹0), full deposit (₹' . accounting_decimal($depositPaise) . '), or deposit + 1st month rent (₹' . accounting_decimal($depositPaise + $rentPaise) . ').';
+                $validReceipt = $receivedPaise >= 0 && ($receivedPaise <= $depositPaise || $receivedPaise === $depositPaise + $rentPaise);
+                if ($rentPaise <= 0 || $maintenancePaise < 0 || $base_reading < 0 || $depositPaise < 0 || max($depositPaise,$rentPaise,$maintenancePaise) > 9999999999 ||
+                    !$validReceipt) {
+                    $_SESSION['error'] = 'Enter positive rent, valid charges, and an initial payment of zero, a partial deposit, full deposit (₹' . accounting_decimal($depositPaise) . '), or deposit + 1st month rent (₹' . accounting_decimal($depositPaise + $rentPaise) . ').';
                     header('Location: add-renter.php');
                     exit;
                 }
@@ -89,8 +95,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 
                 if (mysqli_stmt_execute($stmt)) {
                     $new_id = mysqli_insert_id($conn);
+                    if ($unit) {
+                        accounting_query($conn,"UPDATE users SET unit_id=$unitId WHERE id=$new_id");
+                    }
                     $sys_tx_id = 'SYS_ONB_' . bin2hex(random_bytes(10));
                     accounting_onboarding($conn, $new_id, $total_collected, 'Cash/Offline', $sys_tx_id, $sys_tx_id);
+                    if ($depositPaise === 0 && $receivedPaise === 0) {
+                        accounting_query($conn,"UPDATE users SET onboarding_completed=1,rent_billing_mode='arrears',
+                            billing_mode_source='zero deposit agreement' WHERE id=$new_id");
+                    }
                     enrollment_prepare_resident($conn, $new_id, $hashed);
                     accounting_query($conn, 'COMMIT');
 
@@ -289,8 +302,18 @@ $admin_user = s($_SESSION['admin']);
 
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px;">
                             <div class="form-group">
+                                <?php if ($units): ?>
+                                <label for="unit">Property and available unit</label>
+                                <select id="unit" name="unit_id" required onchange="updateDepositDefaults()">
+                                    <option value="">Select unit</option>
+                                    <?php foreach ($units as $choice): if ($choice['occupant'] !== null) continue; ?>
+                                    <option value="<?= (int)$choice['id'] ?>" data-policy="<?= s($choice['deposit_policy']) ?>" data-fixed="<?= s($choice['fixed_deposit']) ?>"><?= s($choice['name'].' / '.$choice['room_no']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <?php else: ?>
                                 <label>Flat / Room No.</label>
-                                <input type="text" id="roomNoInput" name="room_no" placeholder="e.g. 104" value="<?php echo htmlspecialchars($_POST['room_no'] ?? ''); ?>">
+                                <input type="text" id="roomNoInput" name="room_no" required placeholder="e.g. 104" value="<?php echo htmlspecialchars($_POST['room_no'] ?? ''); ?>">
+                            <?php endif; ?>
                             </div>
                             <div class="form-group">
                                 <label>Block / Building</label>
@@ -369,7 +392,7 @@ $admin_user = s($_SESSION['admin']);
                                     <span style="position: absolute; left: 16px; font-size: 15px; color: #94A3B8; font-weight: 600; pointer-events: none;">₹</span>
                                     <input type="number" step="0.01" name="security_deposit" id="secDepositInput" value="<?php echo htmlspecialchars($_POST['security_deposit'] ?? ''); ?>" style="padding-left: 40px;" placeholder="e.g. 11000">
                                 </div>
-                                <p style="font-size: 11px; color: var(--text-gray); margin-top: 8px;">Target security deposit (defaults to Rent + Maintenance).</p>
+                                <p style="font-size: 11px; color: var(--text-gray); margin-top: 8px;">Target security deposit (uses the property policy or one month of rent).</p>
                             </div>
                         </div>
 
@@ -386,7 +409,7 @@ $admin_user = s($_SESSION['admin']);
                                     <button type="button" class="btn-outline" onclick="generateAdvanceQR()" style="padding: 0 16px; border-radius: 12px; height: 48px; flex-shrink: 0;"><i class='bx bx-qr-scan'></i> QR</button>
                                 </div>
                             </div>
-                            <p style="font-size: 11px; color: var(--text-gray); margin-top: 8px;">Enter ₹0 if unpaid at onboarding, or enter the collected deposit amount (or deposit + first month's rent).</p>
+                            <p style="font-size: 11px; color: var(--text-gray); margin-top: 8px;">Enter a partial or full deposit, or the deposit plus first rent. A zero deposit with no joining payment uses arrears.</p>
                             <div id="advanceQRContainer" style="display: none; margin-top: 15px; text-align: center; background: var(--white); padding: 15px; border-radius: 12px; border: 1px solid var(--border);">
                                 <img id="advanceQRImg" src="" alt="Advance QR" style="width: 150px; height: 150px; display: inline-block;">
                                 <p style="font-size: 11px; font-weight: 600; color: #10B981; margin-top: 8px;">Scan to pay Advance via UPI</p>
@@ -412,11 +435,14 @@ $admin_user = s($_SESSION['admin']);
 
 <script>
 function updateDepositDefaults() {
-    const rent = parseFloat(document.getElementById('fixedRentInput').value) || 0;
-    const maint = parseFloat(document.getElementById('fixedMaintInput').value) || 0;
+    const rent = document.getElementById('fixedRentInput').value;
     const secInput = document.getElementById('secDepositInput');
     if (secInput && !secInput.dataset.manual) {
-        secInput.value = rent > 0 ? (rent + maint) : '';
+        const option = document.getElementById('unit')?.selectedOptions[0]?.dataset;
+        const monthly = paise('fixedRentInput');
+        const target = { double: monthly * 2, combined: monthly + paise('fixedMaintInput') };
+        secInput.value = option?.policy === 'fixed' ? option.fixed :
+            rent ? ((target[option?.policy] ?? monthly) / 100).toFixed(2) : '';
     }
 }
 document.getElementById('secDepositInput')?.addEventListener('input', function() {
@@ -424,7 +450,7 @@ document.getElementById('secDepositInput')?.addEventListener('input', function()
 });
 
 function generateAdvanceQR() {
-    let amount = parseFloat(document.getElementById('totalPaymentInput').value) || 0;
+    const amount = (paise('totalPaymentInput') / 100).toFixed(2);
     if (amount > 0) {
         let upiId = <?= json_encode(RMS_UPI_PAYEE) ?>;
         let name = <?= json_encode(HOUSE_NAME, JSON_HEX_TAG) ?>;
@@ -450,16 +476,20 @@ document.querySelectorAll('.pwd-toggle').forEach(icon => {
     });
 });
 
+const paise = id => {
+    const [whole, fraction = ''] = document.getElementById(id).value.split('.');
+    return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+};
 function confirmSubmission(e) {
-    const totalPayment = parseFloat(document.getElementById('totalPaymentInput').value) || 0;
-    const securityDeposit = parseFloat(document.getElementById('secDepositInput')?.value) || 0;
-    const fixedRent = parseFloat(document.getElementById('fixedRentInput').value) || 0;
+    const totalPayment = paise('totalPaymentInput');
+    const securityDeposit = paise('secDepositInput');
+    const fixedRent = paise('fixedRentInput');
     const expectedFull = securityDeposit + fixedRent;
     
-    if (totalPayment > 0 && totalPayment !== securityDeposit && totalPayment !== expectedFull) {
-        const fmtTotal = totalPayment.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const fmtSec = securityDeposit.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const fmtFull = expectedFull.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (totalPayment > securityDeposit && totalPayment !== expectedFull) {
+        const fmtTotal = (totalPayment / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const fmtSec = (securityDeposit / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const fmtFull = (expectedFull / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const proceed = confirm(`Warning:\nThe Total Initial Payment entered (₹${fmtTotal}) does not match the Security Deposit (₹${fmtSec}) or Deposit + 1st Month (₹${fmtFull}).\n\nDo you want to proceed?`);
         if (!proceed) {
             e.preventDefault();

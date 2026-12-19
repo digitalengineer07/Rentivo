@@ -40,6 +40,7 @@ function get_phpmailer_instance() {
  * Sends a notification when a new bill is generated.
  */
 function send_new_bill_notification($to_email, $renter_name, $bill_month, $amount_due) {
+    if (getenv('RMS_LOCAL_ACTIVATION')) return false;
     if (empty($to_email)) return false;
 
     $mail = get_phpmailer_instance();
@@ -107,6 +108,7 @@ function send_new_bill_notification($to_email, $renter_name, $bill_month, $amoun
  * Sends a professional HTML email reminder to a renter.
  */
 function send_payment_reminder_email($to_email, $renter_name, $overdue_bills, $amount_due, $pdf_file_path = null) {
+    if (getenv('RMS_LOCAL_ACTIVATION')) return false;
     if (empty($to_email)) return false;
 
     $mail = get_phpmailer_instance();
@@ -187,6 +189,7 @@ function log_reminder($conn, $user_id, $bill_id, $bill_type, $month, $type = 'Au
  * Sends a password reset OTP email.
  */
 function send_password_reset_otp($to_email, $renter_name, $otp) {
+    if (getenv('RMS_LOCAL_ACTIVATION')) return false;
     if (empty($to_email)) return false;
 
     $subject = "Password Reset Verification Code - MalikSync";
@@ -237,6 +240,7 @@ function send_password_reset_otp($to_email, $renter_name, $otp) {
  * Sends a receipt notice. Private documents are opened after dashboard sign-in.
  */
 function send_payment_receipt_email($to_email, $renter_name, $details, $amount_paid, $pdf_file_path = null) {
+    if (getenv('RMS_LOCAL_ACTIVATION')) return false;
     if (empty($to_email)) return false;
 
     $subject = "Payment Receipt - MalikSync";
@@ -309,6 +313,7 @@ function send_payment_receipt_email($to_email, $renter_name, $details, $amount_p
  * Sends an official announcement email to a renter.
  */
 function send_announcement_email($to_email, $renter_name, $announcement_title, $announcement_msg, $priority) {
+    if (getenv('RMS_LOCAL_ACTIVATION')) return false;
     if (empty($to_email)) return false;
 
     $subject = "Official Announcement: " . $announcement_title;
@@ -370,6 +375,7 @@ function send_announcement_email($to_email, $renter_name, $announcement_title, $
  * Sends a welcome email to a new renter.
  */
 function send_welcome_email($to_email, $renter_name, $username = '') {
+    if (getenv('RMS_LOCAL_ACTIVATION')) return false;
     if (empty($to_email)) return false;
 
     $mail = get_phpmailer_instance();
@@ -446,6 +452,7 @@ function send_welcome_email($to_email, $renter_name, $username = '') {
  * Sends a thank you and farewell email to a renter upon moving out.
  */
 function send_move_out_thank_you_email($to_email, $renter_name) {
+    if (getenv('RMS_LOCAL_ACTIVATION')) return false;
     if (empty($to_email)) return false;
 
     $mail = get_phpmailer_instance();
@@ -510,6 +517,7 @@ function send_move_out_thank_you_email($to_email, $renter_name) {
  * Generic email sender function wrapper for system notifications
  */
 function sendEmail($to_email, $subject, $msg) {
+    if (getenv('RMS_LOCAL_ACTIVATION')) return false;
     if (empty($to_email)) return false;
 
     $mail = get_phpmailer_instance();

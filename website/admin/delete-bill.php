@@ -31,6 +31,7 @@ if ($id > 0) {
         $user = (int)$owner[0];
         accounting_atomic($conn, function () use ($conn, $id, $table, $user) {
             accounting_query($conn, "SELECT id FROM users WHERE id=$user FOR UPDATE");
+            accounting_require_open_tenancy($conn,$user);
             $invoice = accounting_query($conn, "SELECT id FROM $table WHERE id=$id AND user_id=$user FOR UPDATE");
             if (!$invoice->num_rows) throw new RuntimeException('Bill not found.');
             $types = $table === 'rent' ? "'rent'" : "'electricity','elec_rent'";

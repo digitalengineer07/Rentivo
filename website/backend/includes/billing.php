@@ -5,6 +5,7 @@ require_once __DIR__ . '/accounting_store.php';
 function accounting_validate_bill($conn, int $user, array $input, ?array $invoice = null): array {
     $profile = mysqli_fetch_assoc(accounting_query($conn, "SELECT * FROM users WHERE id=$user FOR UPDATE"));
     if (!$profile) throw new InvalidArgumentException('Resident not found.');
+    accounting_require_open_tenancy($conn,$user);
     $excludeId = (int)($invoice['id'] ?? 0);
     $mode = $profile['rent_billing_mode'] ?? null;
     $storedRentMonth = $invoice['rent_month'] ?? null;
@@ -38,6 +39,10 @@ function accounting_validate_bill($conn, int $user, array $input, ?array $invoic
             continue;
         }
         if ($latest === null || $period > $latest['period']) $latest = ['period'=>$period, 'reading'=>(int)$row['current_reading']];
+    }
+    if ($invoice === null && !$latest && !empty($profile['joining_date']) &&
+        $month !== substr($profile['joining_date'], 0, 7)) {
+        throw new InvalidArgumentException('Start with the joining month before generating later bills.');
     }
     if ($invoice === null && $latest && (new DateTimeImmutable($latest['period'].'-01'))->modify('+1 month')->format('Y-m') !== $month) throw new InvalidArgumentException('Generate the missing month first.');
     $previous = $invoice !== null ? (int)$invoice['previous_reading'] : ($latest ? $latest['reading'] : (int)$profile['base_reading']);
@@ -154,6 +159,7 @@ function accounting_adjust_paid_bill($conn, int $user, string $table, int $id, s
     }
     accounting_atomic($conn, function () use ($conn, $user, $table, $id, $component, $delta, $reason, $key) {
         accounting_query($conn, "SELECT id FROM users WHERE id=$user FOR UPDATE");
+        accounting_require_open_tenancy($conn,$user);
         $bill = mysqli_fetch_assoc(accounting_query($conn, "SELECT * FROM $table WHERE id=$id AND user_id=$user FOR UPDATE"));
         if (!$bill) throw new InvalidArgumentException('Invoice not found for this resident.');
         $reference = "adjust-$table-$id-$key";

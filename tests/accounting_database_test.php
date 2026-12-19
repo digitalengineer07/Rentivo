@@ -250,4 +250,42 @@ $finalInput = array_replace($input, ['bill_date'=>'2026-02-01','bill_month'=>'20
 $final = accounting_atomic($conn, fn()=>accounting_validate_bill($conn, 81, $finalInput));
 check(true, $final['final_bill'], 'Explicit final bill settles the move-out month');
 check('0.00', $final['values']['rent_amount'], 'Final advance invoice has no next-month rent');
+require_once __DIR__.'/../website/backend/includes/tenancies.php';
+require_once __DIR__.'/../website/backend/includes/accounting_reports.php';
+accounting_query($conn,"CREATE TEMPORARY TABLE tenancy_settlements(user_id INT PRIMARY KEY,deposit DECIMAL(10,2),wallet DECIMAL(10,2),applied DECIMAL(10,2),refunded DECIMAL(10,2),refund_reference VARCHAR(100) UNIQUE,actor_id INT)");
+accounting_query($conn,"CREATE TEMPORARY TABLE payment_notifications(id INT PRIMARY KEY,user_id INT,status VARCHAR(30))");
+accounting_query($conn,"INSERT INTO users(id) VALUES(91),(92)");
+accounting_onboarding($conn,92,'4500.01','Cash','partial92','partial92');
+check(450001,accounting_deposit_paid($conn,92),'Partial joining deposit');
+accounting_record_deposit($conn,92,'5499.99','Cash','balance92','balance92');
+check(1000000,accounting_deposit_paid($conn,92),'Deposit completed in instalments');
+accounting_onboarding($conn,91,'20000','Cash','join91','join91');
+try {
+    accounting_atomic($conn,fn()=>accounting_validate_bill($conn,91,array_replace($input,['bill_month'=>'2026-02'])));
+    throw new LogicException('Skipped first invoice');
+} catch (InvalidArgumentException $e) {
+    check(true,str_contains($e->getMessage(),'joining month'),'First invoice cannot skip January');
+}
+check(1100000,tenancy_deposit(['deposit_policy'=>'combined'],1000000,100000),'Combined policy');
+check(1000000,tenancy_deposit([],1000000,100000),'Rent only default');
+accounting_query($conn,"UPDATE users SET status='inactive',move_out_date='2026-01-31' WHERE id=91");
+$before = accounting_report($conn)['former_paise'];
+tenancy_final_invoice($conn,91,['reading'=>'1','rate'=>'8','charges'=>'0.01','reason'=>'Repair']);
+check($before+50801,accounting_report($conn)['former_paise'],'Former resident receivable');
+tenancy_settle($conn,91,1,'refund91',949199,50801);
+check(0,accounting_deposit_paid($conn,91),'Deposit fully released');
+check($before,accounting_report($conn)['former_paise'],'Settlement applied once');
+check(true,AccountingReconciler::reconcileRenter($conn,91)['is_balanced'],'Settlement reconciles');
+try {
+    tenancy_settle($conn,91,1,'refund91',949199,50801);
+    throw new LogicException('Settlement replayed');
+} catch (InvalidArgumentException $e) {
+    check('Already settled.',$e->getMessage(),'No second refund');
+}
+try {
+    allocate_bulk_payment($conn,91,'1','Cash','late91','late91');
+    throw new LogicException('Settlement reopened');
+} catch (InvalidArgumentException $e) {
+    check(0,accounting_balances($conn,91)['credit_paise'],'Closed tenancy rejects payments');
+}
 echo "$checks total unit and database checks passed\n";

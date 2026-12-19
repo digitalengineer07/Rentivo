@@ -13,12 +13,15 @@ $room = trim($_GET['room'] ?? '');
 
 $filter_status = $_GET['status'] ?? 'active';
 
+$hasUnits = mysqli_num_rows(mysqli_query($conn,"SHOW TABLES LIKE 'property_units'")) > 0;
+$roomKey = $hasUnits ? "COALESCE(CONCAT('unit-',unit_id),CONCAT('legacy-',room_no))" : 'room_no';
+$property = $hasUnits ? "(SELECT p.name FROM property_units x JOIN properties p ON p.id=x.property_id WHERE x.id=users.unit_id)" : 'NULL';
 // KPI Queries
 $kpi_res = mysqli_query($conn, "SELECT 
     COUNT(id) as total_residents, 
     SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_residents,
     SUM(CASE WHEN status <> 'active' THEN 1 ELSE 0 END) as inactive_residents,
-    COUNT(DISTINCT room_no) as total_rooms
+    COUNT(DISTINCT $roomKey) as total_rooms
     FROM users");
 $kpi = mysqli_fetch_assoc($kpi_res);
 $total_residents = $kpi['total_residents'] ?: 0;
@@ -50,7 +53,7 @@ mysqli_stmt_close($count_stmt);
 
 $total_pages = ceil($total_rows / $limit);
 
-$sql = "SELECT id, username, name, phone, email, room_no, profile_pic, last_login, agreement_expiry_date, fixed_rent, fixed_maintenance, joining_date, status FROM users WHERE (CASE WHEN status = 'active' THEN 'active' ELSE 'moved_out' END) = ?";
+$sql = "SELECT $property AS property_name, id, username, name, phone, email, room_no, profile_pic, last_login, agreement_expiry_date, fixed_rent, fixed_maintenance, joining_date, status FROM users WHERE (CASE WHEN status = 'active' THEN 'active' ELSE 'moved_out' END) = ?";
 $params = [$filter_status]; $types = "s";
 if ($query !== '') {
     $sql .= " AND (username LIKE ? OR name LIKE ?)";
@@ -333,7 +336,7 @@ $admin_user = htmlspecialchars($_SESSION['admin'], ENT_QUOTES, 'UTF-8');
                             </div>
                         </td>
                         <td style="padding: 12px 10px;">
-                            <div style="font-weight: 700; color: var(--text-dark); font-size: 16px; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;"><i class='bx bx-door-open' style="color: var(--primary-purple);"></i> <?php echo htmlspecialchars($u['room_no'] ?: 'N/A'); ?></div>
+                            <div style="font-weight: 700; color: var(--text-dark); font-size: 16px; margin-bottom: 4px; display: flex; align-items: center; gap: 4px;"><i class='bx bx-door-open' style="color: var(--primary-purple);"></i> <?php echo htmlspecialchars(($u['property_name'] ? $u['property_name'].' / ' : '').($u['room_no'] ?: 'N/A')); ?></div>
                             <div style="font-size: 11px; font-weight: 700; color: #10B981; background: rgba(16, 185, 129, 0.1); padding: 2px 6px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;"><i class='bx bx-id-card'></i> RNT-<?php $h=md5($u['id'].'r'); $c=[chr(65+hexdec($h[0].$h[1])%26),chr(65+hexdec($h[2].$h[3])%26),hexdec($h[4])%10,hexdec($h[5])%10]; $m=["0213","2031","0123","2301","0231","2013"][hexdec($h[6])%6]; echo $c[$m[0]].$c[$m[1]].$c[$m[2]].$c[$m[3]]; ?></div>
                         </td>
                         <td style="padding: 12px 10px;">
