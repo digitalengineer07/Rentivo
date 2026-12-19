@@ -49,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta charset="UTF-8">
-    <title>Change Password | <?php echo HOUSE_NAME; ?></title>
+    <title>Change Password | MalikSync</title>
     <!-- Immediate Theme Setter -->
     <script>
         (function() {
@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         })();
     </script>
     
-    <link rel="icon" type="image/png" href="../assets/img/favicon.png">
+    <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css?v=<?php echo time(); ?>">
     <style>
@@ -352,11 +352,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <div class="logo-container">
         <div style="position: relative; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: #EEF2FF; border-radius: 12px; border: 1.5px solid #C7D2FE;">
-            <i class='bx bxs-building-house' style="color: #6366F1; font-size: 26px;"></i>
+            <img src="../assets/img/logo.png?v=maliksync" alt="MalikSync" width="44" height="44" style="display:block; width:44px; height:44px; object-fit:contain; border-radius:12px;">
         </div>
         <div style="line-height: 1.1;">
-            <div style="font-weight: 800; color: #1E293B; font-size: 20px;">Madhav Kunj</div>
-            <div style="font-weight: 700; color: #6366F1; font-size: 10px; letter-spacing: 3.5px;">RESIDENCE</div>
+            <div style="font-weight: 800; color: #1E293B; font-size: 20px;">MalikSync</div>
+            <div style="font-weight: 700; color: #6366F1; font-size: 10px; letter-spacing: 0.5px;">Owners and Residents, Connected.</div>
         </div>
     </div>
 

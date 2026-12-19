@@ -16,8 +16,8 @@ header('Cache-Control: private, no-store');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Analytics & Reports | <?php echo HOUSE_NAME; ?></title>
-    <link rel="icon" type="image/png" href="../assets/img/favicon.png">
+    <title>Analytics & Reports | MalikSync</title>
+    <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css?v=<?php echo time(); ?>">
     <!-- Chart.js for data visualization -->
@@ -85,7 +85,7 @@ header('Cache-Control: private, no-store');
     <header class="header" style="left: 0; width: 100%; position: relative; border-radius: 12px; margin-bottom: 24px;">
         <div class="header-content" style="justify-content: flex-start;">
             <div class="brand" style="display:flex; align-items:center; gap: 12px;">
-                <img src="../assets/img/logo.png" alt="Logo" style="width: 32px; height: 32px; border-radius: 8px;">
+                <img src="../assets/img/logo.png?v=maliksync" alt="Logo" style="width: 32px; height: 32px; border-radius: 8px;">
                 <span style="font-weight:700; font-size: 18px;"><?php echo HOUSE_NAME; ?> Analytics</span>
             </div>
             <div style="margin-left: auto; text-align: right;">

@@ -7,8 +7,8 @@ require_once "config.php";
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Privacy Policy | <?php echo HOUSE_NAME; ?></title>
-    <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <title>Privacy Policy | MalikSync</title>
+    <link rel="icon" type="image/png" href="assets/img/favicon.png?v=maliksync">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/main.css">
     <style>
@@ -176,7 +176,7 @@ require_once "config.php";
 
         <section>
             <h2>1. Introduction</h2>
-            <p>Welcome to <?php echo HOUSE_NAME; ?>. We are committed to protecting your personal information and your right to privacy. This Privacy Policy explains how we collect, use, and safeguard your information when you use our Rent Manager application.</p>
+            <p>Welcome to MalikSync. We are committed to protecting your personal information and your right to privacy. This Privacy Policy explains how we collect, use, and safeguard your information when you use our MalikSync application.</p>
         </section>
 
         <section>

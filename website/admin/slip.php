@@ -75,6 +75,7 @@ if (!isset($_SESSION['admin']) && isset($_SESSION['user_id'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Electricity Bill | <?php echo htmlspecialchars($name); ?></title>
+    <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     
     <!-- Fonts & Icons -->
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -750,7 +751,7 @@ if (!isset($_SESSION['admin']) && isset($_SESSION['user_id'])) {
             <div class="brand-section">
                 <img src="../assets/img/logo.png?v=<?php echo time(); ?>" alt="Logo" class="brand-icon" style="width: 48px; height: 48px; object-fit: contain; transform: scale(1.3);">
                 <div class="brand-text">
-                    <h2><?php echo defined('HOUSE_NAME') ? HOUSE_NAME : 'Madhav kunj'; ?></h2>
+                    <h2><?php echo defined('HOUSE_NAME') ? HOUSE_NAME : 'Rental workspace'; ?></h2>
                     <p>Electricity Bill</p>
                 </div>
             </div>

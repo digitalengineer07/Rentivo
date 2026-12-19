@@ -135,7 +135,7 @@ mysqli_stmt_close($stmt);
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Raise Query | <?php echo HOUSE_NAME; ?></title>
+    <title>Raise Query | MalikSync</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     
     <script>
@@ -147,7 +147,7 @@ mysqli_stmt_close($stmt);
         })();
     </script>
     
-    <link rel="icon" type="image/png" href="../assets/img/favicon.png">
+    <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link rel="manifest" href="../manifest.json">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">

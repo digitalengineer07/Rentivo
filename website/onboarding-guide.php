@@ -34,7 +34,8 @@ if ($renter_id > 0) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Resident Handbook | <?php echo HOUSE_NAME; ?></title>
+    <title>Resident Handbook | MalikSync</title>
+    <link rel="icon" type="image/png" href="assets/img/favicon.png?v=maliksync">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <style>
@@ -192,7 +193,7 @@ if ($renter_id > 0) {
     <div class="page">
         <div class="header">
             <div class="house-brand">
-                <i class='bx bxs-home-heart'></i>
+                <img src="assets/img/logo.png?v=maliksync" alt="MalikSync" width="40" height="40" style="display:block; width:40px; height:40px; object-fit:contain; border-radius:10px;">
                 <h1><?php echo HOUSE_NAME; ?></h1>
             </div>
             <div class="handbook-title">
@@ -245,7 +246,7 @@ if ($renter_id > 0) {
     <div class="page">
         <div class="header">
             <div class="house-brand">
-                <i class='bx bxs-shield-alt-2'></i>
+                <img src="assets/img/logo.png?v=maliksync" alt="MalikSync" width="40" height="40" style="display:block; width:40px; height:40px; object-fit:contain; border-radius:10px;">
                 <h1>Portal Control</h1>
             </div>
             <div class="handbook-title">
@@ -308,7 +309,7 @@ if ($renter_id > 0) {
         </div>
 
         <div class="copyright-tag">
-            &copy; <?php echo date('Y'); ?> Madhav Kunj Management System. Professional Home Billing.
+            &copy; <?php echo date('Y'); ?> MalikSync — Owners and Residents, Connected.
         </div>
     </div>
 

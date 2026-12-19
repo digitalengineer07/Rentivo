@@ -12,8 +12,8 @@ if (!isset($_SESSION['admin'])) {
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta charset="UTF-8">
-    <title>About Developer | <?php echo HOUSE_NAME; ?></title>
-    <link rel="icon" type="image/png" href="../assets/img/favicon.png">
+    <title>About Developer | MalikSync</title>
+    <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css">
@@ -258,7 +258,7 @@ if (!isset($_SESSION['admin'])) {
                         Hello! I'm <strong>Nikhil Kr.</strong>, a dedicated Software Developer currently in my <strong>3rd year of B.Tech</strong>. I specialize in crafting high-performance web applications that bridge the gap between complex functionality and elegant user experience.
                     </p>
                     <p style="color: var(--text-gray); line-height: 1.8; margin-bottom: 20px;">
-                        The <strong><?php echo HOUSE_NAME; ?></strong> project is a testament to my commitment to building practical, real-world solutions. My aim was to create a system that eliminates administrative friction through automation and modern design.
+                        The <strong>MalikSync</strong> project is a testament to my commitment to building practical, real-world solutions. My aim was to create a system that eliminates administrative friction through automation and modern design.
                     </p>
                     <div class="philosophy-box">
                         <p style="font-weight: 600; color: var(--text-dark); font-style: italic;">

@@ -18,10 +18,10 @@ if (isset($_SESSION['user_id']) && isset($conn)) {
 <aside class="sidebar">
     <div class="sidebar-header">
         <div class="sidebar-logo">
-            <i class='bx bx-home-heart'></i>
+            <img src="../assets/img/logo.png?v=maliksync" alt="MalikSync" width="40" height="40" style="display:block; width:40px; height:40px; object-fit:contain; border-radius:10px;">
         </div>
         <div class="sidebar-brand">
-            <h2><?php echo htmlspecialchars(defined('HOUSE_NAME') ? HOUSE_NAME : 'Premium House'); ?></h2>
+            <h2><?php echo htmlspecialchars(SYSTEM_NAME); ?></h2>
             <p>Resident Dashboard</p>
         </div>
     </div>

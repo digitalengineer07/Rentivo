@@ -39,6 +39,7 @@ $selected = (int)($_GET['resident'] ?? 0);
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Resident invites</title>
+    <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css">
 </head>
 <body>

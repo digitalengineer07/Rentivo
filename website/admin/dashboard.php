@@ -131,10 +131,10 @@ $recent_transactions = mysqli_query($conn, $unified_tx_sql);
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Dashboard | <?php echo HOUSE_NAME; ?></title>
+    <title>Dashboard | MalikSync</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     
-    <link rel="icon" type="image/png" href="../assets/img/favicon.png">
+    <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link rel="manifest" href="../manifest.json">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css?v=<?php echo time(); ?>">

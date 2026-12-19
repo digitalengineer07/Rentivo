@@ -1,5 +1,5 @@
 /**
- * Global App Logic for Rent Manager
+ * Global App Logic for MalikSync
  * Handles theme toggling and common UI interactions
  */
 (function () {

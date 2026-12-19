@@ -28,7 +28,7 @@ function get_phpmailer_instance() {
         $mail->Port       = 465;
 
         // Set default sender
-        $mail->setFrom($SMTP_USER, 'Madhav Kunj Administration');
+        $mail->setFrom($SMTP_USER, 'MalikSync Administration');
         return $mail;
     } catch (Exception $e) {
         error_log("Mailer configuration failed: {$mail->ErrorInfo}");
@@ -47,7 +47,7 @@ function send_new_bill_notification($to_email, $renter_name, $bill_month, $amoun
 
     try {
         $mail->addAddress($to_email, $renter_name);
-        $mail->Subject = "New Bill Generated - $bill_month - Madhav Kunj";
+        $mail->Subject = "New Bill Generated - $bill_month - MalikSync";
         $mail->isHTML(true);
 
         $message = "
@@ -68,7 +68,7 @@ function send_new_bill_notification($to_email, $renter_name, $bill_month, $amoun
         <body>
             <div class='container'>
                 <div class='header'>
-                    <h1 style='margin:0; font-size: 28px;'>Madhav Kunj</h1>
+                    <h1 style='margin:0; font-size: 28px;'>MalikSync</h1>
                     <p style='margin-top:10px; opacity: 0.9;'>New Bill Generated</p>
                 </div>
                 <div class='content'>
@@ -85,7 +85,7 @@ function send_new_bill_notification($to_email, $renter_name, $bill_month, $amoun
                     <center><a href='https://succorkart.in/login.php' class='btn'>Log In to Dashboard</a></center>
                 </div>
                 <div class='footer'>
-                    <p><strong>Madhav Kunj Administration</strong></p>
+                    <p><strong>MalikSync Administration</strong></p>
                     <p>&copy; " . date('Y') . " All rights reserved.</p>
                 </div>
             </div>
@@ -114,7 +114,7 @@ function send_payment_reminder_email($to_email, $renter_name, $overdue_bills, $a
 
     try {
         $mail->addAddress($to_email, $renter_name);
-        $mail->Subject = "Action Required: Payment Reminder for Madhav Kunj";
+        $mail->Subject = "Action Required: Payment Reminder for MalikSync";
         $mail->isHTML(true);
         
         $message = "
@@ -135,7 +135,7 @@ function send_payment_reminder_email($to_email, $renter_name, $overdue_bills, $a
         <body>
             <div class='container'>
                 <div class='header'>
-                    <h1 style='margin:0; font-size: 28px;'>Madhav Kunj</h1>
+                    <h1 style='margin:0; font-size: 28px;'>MalikSync</h1>
                     <p style='margin-top:10px; opacity: 0.9;'>Payment Notification System</p>
                 </div>
                 <div class='content'>
@@ -155,7 +155,7 @@ function send_payment_reminder_email($to_email, $renter_name, $overdue_bills, $a
                     " . (rms_app_url('/login.php') ? "<center><a href='" . s(rms_app_url('/login.php')) . "' class='btn'>Log In to Dashboard</a></center>" : "") . "
                 </div>
                 <div class='footer'>
-                    <p><strong>Madhav Kunj</strong></p>
+                    <p><strong>MalikSync</strong></p>
                     <p>&copy; " . date('Y') . " All rights reserved.</p>
                 </div>
             </div>
@@ -189,7 +189,7 @@ function log_reminder($conn, $user_id, $bill_id, $bill_type, $month, $type = 'Au
 function send_password_reset_otp($to_email, $renter_name, $otp) {
     if (empty($to_email)) return false;
 
-    $subject = "Password Reset Verification Code - Madhav Kunj";
+    $subject = "Password Reset Verification Code - MalikSync";
     
     $message = "
     <html>
@@ -207,7 +207,7 @@ function send_password_reset_otp($to_email, $renter_name, $otp) {
     <body>
         <div class='container'>
             <div class='header'>
-                <h1 style='margin:0; font-size: 24px;'>Madhav Kunj</h1>
+                <h1 style='margin:0; font-size: 24px;'>MalikSync</h1>
             </div>
             <div class='content'>
                 <h2 style='margin-top:0;'>Hi " . htmlspecialchars($renter_name) . ",</h2>
@@ -218,7 +218,7 @@ function send_password_reset_otp($to_email, $renter_name, $otp) {
                 <p style='margin-bottom:10px; font-size: 14px; color: #64748b;'>This code expires in 15 minutes. If you didn't request a password reset, you can safely ignore this email.</p>
             </div>
             <div class='footer'>
-                <p><strong>Madhav Kunj</strong></p>
+                <p><strong>MalikSync</strong></p>
                 <p>&copy; " . date('Y') . " All rights reserved.</p>
             </div>
         </div>
@@ -228,7 +228,7 @@ function send_password_reset_otp($to_email, $renter_name, $otp) {
 
     $headers  = "MIME-Version: 1.0\r\n";
     $headers .= "Content-type: text/html; charset=iso-8859-1\r\n";
-    $headers .= "From: Madhav Kunj <madhavkunj@succorkart.in>\r\n";
+    $headers .= "From: MalikSync <madhavkunj@succorkart.in>\r\n";
 
     return @mail($to_email, $subject, $message, $headers);
 }
@@ -239,7 +239,7 @@ function send_password_reset_otp($to_email, $renter_name, $otp) {
 function send_payment_receipt_email($to_email, $renter_name, $details, $amount_paid, $pdf_file_path = null) {
     if (empty($to_email)) return false;
 
-    $subject = "Payment Receipt - Madhav Kunj";
+    $subject = "Payment Receipt - MalikSync";
     
     // HTML Template
     $message = "
@@ -260,7 +260,7 @@ function send_payment_receipt_email($to_email, $renter_name, $details, $amount_p
     <body>
         <div class='container'>
             <div class='header'>
-                <h1 style='margin:0; font-size: 28px;'>Madhav Kunj</h1>
+                <h1 style='margin:0; font-size: 28px;'>MalikSync</h1>
                 <p style='margin-top:10px; opacity: 0.9;'>Payment Receipt</p>
             </div>
             <div class='content'>
@@ -280,7 +280,7 @@ function send_payment_receipt_email($to_email, $renter_name, $details, $amount_p
                 " . (rms_app_url('/login.php') ? "<center><a href='" . s(rms_app_url('/login.php')) . "' class='btn'>Log In to Dashboard</a></center>" : "") . "
             </div>
             <div class='footer'>
-                <p><strong>Madhav Kunj</strong></p>
+                <p><strong>MalikSync</strong></p>
                 <p>&copy; " . date('Y') . " All rights reserved.</p>
             </div>
         </div>
@@ -290,7 +290,7 @@ function send_payment_receipt_email($to_email, $renter_name, $details, $amount_p
 
     $boundary = md5(time());
 
-    $headers  = "From: Madhav Kunj <madhavkunj@succorkart.in>\r\n";
+    $headers  = "From: MalikSync <madhavkunj@succorkart.in>\r\n";
     $headers .= "MIME-Version: 1.0\r\n";
     $headers .= "Content-Type: multipart/mixed; boundary=\"" . $boundary . "\"\r\n";
 
@@ -350,7 +350,7 @@ function send_announcement_email($to_email, $renter_name, $announcement_title, $
                 <center><a href='https://succorkart.in/login.php' class='btn'>Log In to Dashboard</a></center>
             </div>
             <div class='footer'>
-                <p><strong>Madhav Kunj</strong></p>
+                <p><strong>MalikSync</strong></p>
                 <p>This is an automated system announcement.</p>
                 <p>&copy; " . date('Y') . " All rights reserved.</p>
             </div>
@@ -361,7 +361,7 @@ function send_announcement_email($to_email, $renter_name, $announcement_title, $
 
     $headers  = "MIME-Version: 1.0\r\n";
     $headers .= "Content-type: text/html; charset=iso-8859-1\r\n";
-    $headers .= "From: Madhav Kunj <madhavkunj@succorkart.in>\r\n";
+    $headers .= "From: MalikSync <madhavkunj@succorkart.in>\r\n";
 
     return @mail($to_email, $subject, $message, $headers);
 }
@@ -377,7 +377,7 @@ function send_welcome_email($to_email, $renter_name, $username = '') {
 
     try {
         $mail->addAddress($to_email, $renter_name);
-        $mail->Subject = "Welcome to Madhav Kunj - Your Resident Guide & Access";
+        $mail->Subject = "Welcome to MalikSync - Your Resident Guide & Access";
         $mail->isHTML(true);
 
         $activate = rms_app_url('/activate-account.php');
@@ -402,12 +402,12 @@ function send_welcome_email($to_email, $renter_name, $username = '') {
         <body>
             <div class='container'>
                 <div class='header'>
-                    <h1 style='margin:0; font-size: 28px;'>Welcome to Madhav Kunj!</h1>
+                    <h1 style='margin:0; font-size: 28px;'>Welcome to MalikSync!</h1>
                     <p style='margin-top:10px; opacity: 0.9;'>We are thrilled to have you here.</p>
                 </div>
                 <div class='content'>
                     <h2 style='margin-top:0;'>Hi " . htmlspecialchars($renter_name) . ",</h2>
-                    <p>Welcome to Madhav Kunj! We have created an account for you on our resident portal where you can manage your tenancy digitally.</p>
+                    <p>Welcome to MalikSync! We have created an account for you on our resident portal where you can manage your tenancy digitally.</p>
                     
                     <div class='cred-box'>
                         <p style='margin: 0 0 10px 0; font-weight: 700; color: #065F46;'>Your Resident Username:</p>
@@ -424,7 +424,7 @@ function send_welcome_email($to_email, $renter_name, $username = '') {
                     </div>
                 </div>
                 <div class='footer'>
-                    <p><strong>Madhav Kunj Administration</strong></p>
+                    <p><strong>MalikSync Administration</strong></p>
                     <p>&copy; " . date('Y') . " All rights reserved.</p>
                 </div>
             </div>
@@ -453,7 +453,7 @@ function send_move_out_thank_you_email($to_email, $renter_name) {
 
     try {
         $mail->addAddress($to_email, $renter_name);
-        $mail->Subject = "Thank You for Staying at Madhav Kunj!";
+        $mail->Subject = "Thank You for Using MalikSync!";
         $mail->isHTML(true);
 
         $message = "
@@ -472,7 +472,7 @@ function send_move_out_thank_you_email($to_email, $renter_name) {
         <body>
             <div class='container'>
                 <div class='header'>
-                    <h1 style='margin:0; font-size: 28px;'>Farewell from Madhav Kunj!</h1>
+                    <h1 style='margin:0; font-size: 28px;'>Farewell from MalikSync!</h1>
                     <p style='margin-top:10px; opacity: 0.9;'>We hope you had a great stay.</p>
                 </div>
                 <div class='content'>
@@ -480,7 +480,7 @@ function send_move_out_thank_you_email($to_email, $renter_name) {
                     <p>We are writing to confirm that your move-out process has been completed successfully in our system.</p>
                     
                     <div class='info-box'>
-                        <p style='margin-top:0; color:#334155;'>Thank you for choosing Madhav Kunj as your home. We truly appreciate you as a resident and hope your time with us was comfortable and pleasant. We wish you the very best in your future endeavors!</p>
+                        <p style='margin-top:0; color:#334155;'>Thank you for using MalikSync. We truly appreciate you as a resident and hope your time with us was comfortable and pleasant. We wish you the very best in your future endeavors!</p>
                     </div>
                     
                     <p style='margin-top:30px;'>Please note that your access to the resident dashboard has now been archived. If you ever need past payment receipts or have any questions regarding your deposit or account, please feel free to reach out to the management directly.</p>
@@ -488,7 +488,7 @@ function send_move_out_thank_you_email($to_email, $renter_name) {
                     <p>Safe travels and best wishes!</p>
                 </div>
                 <div class='footer'>
-                    <p><strong>Madhav Kunj Administration</strong></p>
+                    <p><strong>MalikSync Administration</strong></p>
                     <p>&copy; " . date('Y') . " All rights reserved.</p>
                 </div>
             </div>
@@ -497,7 +497,7 @@ function send_move_out_thank_you_email($to_email, $renter_name) {
         ";
 
         $mail->Body = $message;
-        $mail->AltBody = "Hi $renter_name, your move-out process has been completed. Thank you for staying at Madhav Kunj! Safe travels and best wishes.";
+        $mail->AltBody = "Hi $renter_name, your move-out process has been completed. Thank you for using MalikSync! Safe travels and best wishes.";
 
         return $mail->send();
     } catch (Exception $e) {
@@ -536,13 +536,13 @@ function sendEmail($to_email, $subject, $msg) {
         <body>
             <div class='container'>
                 <div class='header'>
-                    <h2>Madhav Kunj Administration</h2>
+                    <h2>MalikSync Administration</h2>
                 </div>
                 <div class='content'>
                     $msg
                 </div>
                 <div class='footer'>
-                    <p><strong>Madhav Kunj Administration</strong></p>
+                    <p><strong>MalikSync Administration</strong></p>
                     <p>&copy; " . date('Y') . " All rights reserved.</p>
                 </div>
             </div>

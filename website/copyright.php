@@ -7,8 +7,8 @@ require_once "config.php";
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Copyright Notice | <?php echo HOUSE_NAME; ?></title>
-    <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <title>Copyright Notice | MalikSync</title>
+    <link rel="icon" type="image/png" href="assets/img/favicon.png?v=maliksync">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/main.css">
     <style>
@@ -176,7 +176,7 @@ require_once "config.php";
 
         <section>
             <h2>1. Ownership of Content</h2>
-            <p>The <?php echo HOUSE_NAME; ?> Rent Manager application, including but not limited to its design, layout, look, appearance, graphics, source code, and software functionality, is the property of the system administrators and developers. All content is protected by international copyright, trademark, and other intellectual property laws.</p>
+            <p>The MalikSync application, including but not limited to its design, layout, look, appearance, graphics, source code, and software functionality, is the property of the system administrators and developers. All content is protected by international copyright, trademark, and other intellectual property laws.</p>
         </section>
 
         <section>

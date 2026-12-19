@@ -23,10 +23,10 @@ if (!isset($current_page)) {
 <aside class="sidebar" id="mainSidebar">
     <div class="brand">
         <div class="brand-icon-wrapper">
-            <i class='bx bx-home-alt-2'></i>
+            <img src="../assets/img/logo.png?v=maliksync" alt="MalikSync" width="36" height="36" style="display:block; width:36px; height:36px; object-fit:contain; border-radius:10px;">
         </div>
         <div class="brand-text">
-            <h3><?= htmlspecialchars(HOUSE_NAME, ENT_QUOTES, "UTF-8") ?></h3>
+            <h3><?= htmlspecialchars(SYSTEM_NAME, ENT_QUOTES, "UTF-8") ?></h3>
             <p>Utility Management</p>
         </div>
     </div>

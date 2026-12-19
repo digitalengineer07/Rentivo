@@ -26,7 +26,7 @@ $receipt = [
     'user_name' => $user['name'] ?? 'N/A',
     'room_no' => 'Room No. ' . ($user['room_no'] ?? 'N/A'),
     'phone' => '+91 ' . ltrim(str_replace('+91', '', $user['phone']), ' '),
-    'residence' => 'Madhav Kunj Residence',
+    'residence' => HOUSE_NAME,
     'charges' => []
 ];
 
@@ -192,7 +192,7 @@ $receipt['charges'] = $charges;
 
 $receipt['upi_id'] = (getenv('RMS_WORKSPACE') !== false ? RMS_UPI_PAYEE : 'madhavkunj@upi');
 $receipt['bank_name'] = 'HDFC Bank';
-$receipt['account_holder'] = 'Madhav Kunj Residence';
+$receipt['account_holder'] = HOUSE_NAME;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -200,6 +200,7 @@ $receipt['account_holder'] = 'Madhav Kunj Residence';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Payment Receipt</title>
+    <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     
@@ -938,7 +939,7 @@ $receipt['account_holder'] = 'Madhav Kunj Residence';
                             <img src="../assets/img/logo.png?v=<?php echo time(); ?>" alt="Logo" style="width: 100%; height: 100%; object-fit: contain;">
                         </div>
                         <div>
-                            <h1 style="font-size: 22px; font-weight: 900; color: #000; letter-spacing: 0.5px; line-height: 1.1; margin-bottom: 4px;">MADHAV KUNJ</h1>
+                            <h1 style="font-size: 22px; font-weight: 900; color: #000; letter-spacing: 0.5px; line-height: 1.1; margin-bottom: 4px;"><?= htmlspecialchars(HOUSE_NAME, ENT_QUOTES, "UTF-8") ?></h1>
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <div style="height: 1px; background: #9CA3AF; flex: 1;"></div>
                                 <span style="font-size: 11px; color: #4B5563; font-weight: 600; letter-spacing: 4px;">RESIDENCE</span>
@@ -1183,7 +1184,7 @@ $receipt['account_holder'] = 'Madhav Kunj Residence';
             <div class="bottom-thank-inner">
                 <h2>Thank you for being a valued resident!</h2>
             </div>
-            <h3>Madhav Kunj Residence</h3>
+            <h3>MalikSync</h3>
         </div>
 
     </div>

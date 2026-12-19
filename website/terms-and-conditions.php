@@ -7,8 +7,8 @@ require_once "config.php";
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Terms and Conditions | <?php echo HOUSE_NAME; ?></title>
-    <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <title>Terms and Conditions | MalikSync</title>
+    <link rel="icon" type="image/png" href="assets/img/favicon.png?v=maliksync">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/main.css">
     <style>
@@ -176,7 +176,7 @@ require_once "config.php";
 
         <section>
             <h2>1. Acceptance of Terms</h2>
-            <p>By accessing and using the <?php echo HOUSE_NAME; ?> Rent Manager system (the "Service"), you agree to be bound by these Terms and Conditions. If you disagree with any part of these terms, you may not access the Service.</p>
+            <p>By accessing and using the MalikSync system (the "Service"), you agree to be bound by these Terms and Conditions. If you disagree with any part of these terms, you may not access the Service.</p>
         </section>
 
         <section>
@@ -214,7 +214,7 @@ require_once "config.php";
 
         <section>
             <h2>5. Payment & Billing Disclaimer</h2>
-            <p>The Rent Manager system generates bill estimates based on input data (e.g., meter readings). While we strive for 100% accuracy, the Service is provided "as is". Final billing amounts are subject to verification by the property manager. All payments carried out via dynamic UPI QR codes are processed through third-party banking networks, and we are not liable for transaction failures outside our control.</p>
+            <p>The MalikSync system generates bill estimates based on input data (e.g., meter readings). While we strive for 100% accuracy, the Service is provided "as is". Final billing amounts are subject to verification by the property manager. All payments carried out via dynamic UPI QR codes are processed through third-party banking networks, and we are not liable for transaction failures outside our control.</p>
         </section>
 
         <section>

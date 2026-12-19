@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
 import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
-import { workspaceLookupEnabled } from '../api';
 
 
 export default function LoginScreen({ navigation }) {
@@ -54,10 +53,10 @@ export default function LoginScreen({ navigation }) {
             </View>
 
             {/* Title */}
-            <Text style={styles.titleSmall}>{workspaceLookupEnabled ? 'Rent Manager' : 'Madhav Kunj'}</Text>
+            <Text style={styles.titleSmall}>MalikSync</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12, marginTop: 4 }}>
-              <Text style={styles.titleLargeHighlight}>Rent & Bill </Text>
-              <Text style={styles.titleLarge}>Management</Text>
+              <Text style={styles.titleLargeHighlight}>Owners and Residents, </Text>
+              <Text style={styles.titleLarge}>Connected.</Text>
             </View>
 
             <Text style={styles.subtitle}>
@@ -236,7 +235,7 @@ export default function LoginScreen({ navigation }) {
               <Text style={styles.footerLinkText}>Copyright Notice</Text>
             </View>
           </View>
-          <Text style={styles.copyrightText}>© 2026 Rent Manager. All rights reserved.</Text>
+          <Text style={styles.copyrightText}>© 2026 MalikSync. All rights reserved.</Text>
         </View>
 
       </ScrollView>
@@ -335,12 +334,12 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   titleLargeHighlight: {
-    fontSize: 34,
+    fontSize: 29,
     fontWeight: '800',
     color: '#4F46E5',
   },
   titleLarge: {
-    fontSize: 34,
+    fontSize: 29,
     fontWeight: '800',
     color: '#0f172a',
   },

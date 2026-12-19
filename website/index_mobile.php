@@ -17,10 +17,10 @@ if (isset($_SESSION['user_id'])) {
 <html lang="en">
 
 <head>
-    <title><?php echo HOUSE_NAME; ?> - Premium Property Management</title>
+    <title>MalikSync - Owners and Residents, Connected.</title>
     <meta name="description"
         content="Manage your stay at <?php echo HOUSE_NAME; ?>. Access rent records, electricity bills, and support queries in one place.">
-    <link rel="icon" type="image/png" href="assets/img/favicon.png">
+    <link rel="icon" type="image/png" href="assets/img/favicon.png?v=maliksync">
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
@@ -210,7 +210,7 @@ if (isset($_SESSION['user_id'])) {
         .brand-logo-sub {
             font-size: 10px;
             font-weight: 700;
-            letter-spacing: 5px;
+            letter-spacing: 0.25px;
             color: #e2e8f0;
             margin-top: 1px;
             text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
@@ -1173,12 +1173,11 @@ if (isset($_SESSION['user_id'])) {
     <header class="top-header">
         <div class="brand-logo">
             <div class="logo-icon-wrapper">
-                <i class='bx bx-buildings brand-logo-icon'></i>
-                <i class='bx bxs-leaf brand-leaf'></i>
+                <img src="assets/img/logo.png?v=maliksync" alt="MalikSync" width="48" height="48" style="display:block; width:48px; height:48px; object-fit:contain; border-radius:12px;">
             </div>
             <div class="brand-logo-text">
-                <span class="brand-logo-title">Madhav Kunj</span>
-                <span class="brand-logo-sub">R E S I D E N C E</span>
+                <span class="brand-logo-title">MalikSync</span>
+                <span class="brand-logo-sub"><?= htmlspecialchars(SYSTEM_TAGLINE) ?></span>
             </div>
         </div>
 
@@ -1202,7 +1201,7 @@ if (isset($_SESSION['user_id'])) {
             <!-- Left Hero Section -->
             <div class="hero-section">
                 <div class="welcome-badge">
-                    <i class='bx bx-sparkles'></i> Welcome to <?php echo HOUSE_NAME; ?>
+                    <i class='bx bx-sparkles'></i> Welcome to MalikSync
                 </div>
 
                 <h1>Smart Property<br><span>Management</span></h1>

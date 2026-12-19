@@ -164,9 +164,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Reset Password | Rent Manager</title>
+  <title>Reset Password | MalikSync</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <link rel="icon" type="image/png" href="assets/img/favicon.png">
+  <link rel="icon" type="image/png" href="assets/img/favicon.png?v=maliksync">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/main.css">
   <style>
@@ -185,7 +185,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <!-- Main Glass Card -->
     <div class="glass-panel animate-fade-in" style="margin-top: 40px; margin-bottom: 40px;">
         <div style="text-align: center; margin-bottom: 32px;">
-            <img src="assets/img/logo.png" alt="Logo" style="width: 64px; height: 64px; border-radius: 16px; margin-bottom: 16px; box-shadow: 0 8px 16px rgba(0,0,0,0.1);">
+            <img src="assets/img/logo.png?v=maliksync" alt="Logo" style="width: 64px; height: 64px; border-radius: 16px; margin-bottom: 16px; box-shadow: 0 8px 16px rgba(0,0,0,0.1);">
             <h1 style="font-size: 26px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">Reset Password</h1>
             <?php if ($step == 1): ?><p style="color: var(--text-muted); font-size: 15px;">Enter your username to receive an OTP</p><?php endif; ?>
             <?php if ($step == 2): ?><p style="color: var(--text-muted); font-size: 15px;">Check your email for the verification code.</p><?php endif; ?>
@@ -266,7 +266,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
     
     <div style="text-align: center; margin-top: 24px; font-size: 13px; color: var(--text-muted); opacity: 0.8; margin-bottom: 20px;">
-        © <?php echo date("Y"); ?> Rent Manager System
+        © <?php echo date("Y"); ?> MalikSync
     </div>
 </div>
 

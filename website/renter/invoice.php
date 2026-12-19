@@ -77,6 +77,7 @@ $email = $bill['email'] ?? 'renter@example.com';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bill Invoice - <?php echo htmlspecialchars($bill_invoice_id); ?></title>
+    <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <style>
@@ -901,7 +902,7 @@ $email = $bill['email'] ?? 'renter@example.com';
             <!-- Header -->
             <div class="header-section">
                 <div class="brand-section">
-                    <img src="../assets/img/logo.png?v=<?php echo time(); ?>" onerror="this.src='../assets/img/favicon.png'; this.onerror=null;" alt="Logo" style="height: 64px; object-fit: contain;">
+                    <img src="../assets/img/logo.png?v=<?php echo time(); ?>" onerror="this.src='../assets/img/favicon.png?v=maliksync'; this.onerror=null;" alt="Logo" style="height: 64px; object-fit: contain;">
                     <div class="brand-info">
                         <h1><?php echo strtoupper(explode(' ', HOUSE_NAME)[0] . (isset(explode(' ', HOUSE_NAME)[1]) ? ' ' . explode(' ', HOUSE_NAME)[1] : '')); ?></h1>
                         <div class="brand-residence-line">

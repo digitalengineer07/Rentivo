@@ -42,10 +42,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Admin password recovery</title>
+    <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css">
 </head>
 <body>
 <main style="padding: 24px; max-width: 32rem; margin: auto">
+    <img src="../assets/img/logo.png?v=maliksync" alt="MalikSync" width="48" height="48" style="display:block; width:48px; height:48px; object-fit:contain; border-radius:12px;">
     <h1>Admin password recovery</h1>
     <?php if ($message): ?><p role="status"><?= s($message) ?></p><?php endif; ?>
     <?php if ($error): ?><p role="alert"><?= s($error) ?></p><?php endif; ?>

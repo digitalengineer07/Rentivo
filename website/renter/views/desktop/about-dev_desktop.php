@@ -3,7 +3,7 @@
 ?>
 <header class="header-renter">
         <div class="brand-renter">
-            <img src="../assets/img/logo.png" alt="Logo" style="width: 32px; height: 32px; border-radius: 8px; object-fit: cover;">
+            <img src="../assets/img/logo.png?v=maliksync" alt="Logo" style="width: 32px; height: 32px; border-radius: 8px; object-fit: cover;">
             <span><?php echo HOUSE_NAME; ?></span>
         </div>
         <div style="display: flex; gap: 12px; align-items: center;">
@@ -38,7 +38,7 @@
                         Hello! I'm <strong>Nikhil Kr.</strong>, a dedicated Software Developer currently in my <strong>3rd year of B.Tech</strong>. I specialize in crafting high-performance web applications that bridge the gap between complex functionality and elegant user experience.
                     </p>
                     <p style="color: var(--text-gray); line-height: 1.8; margin-bottom: 20px;">
-                        The <strong><?php echo HOUSE_NAME; ?></strong> project is a testament to my commitment to building practical, real-world solutions. My aim was to create a system that eliminates administrative friction through automation and modern design.
+                        The <strong>MalikSync</strong> project is a testament to my commitment to building practical, real-world solutions. My aim was to create a system that eliminates administrative friction through automation and modern design.
                     </p>
                     <div class="philosophy-box">
                         <p style="font-weight: 600; color: var(--text-dark); font-style: italic;">

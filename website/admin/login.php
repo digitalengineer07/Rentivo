@@ -51,9 +51,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Admin Login - Property Administration</title>
+  <title>Admin Login | MalikSync</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <link rel="icon" type="image/png" href="../assets/img/favicon.png">
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
   <style>
@@ -468,9 +468,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </a>
         
         <div class="brand">
-            <div class="brand-logo"><i class='bx bx-building-house'></i></div>
+            <div class="brand-logo"><img src="../assets/img/logo.png?v=maliksync" alt="MalikSync" width="42" height="42" style="display:block; width:42px; height:42px; object-fit:contain; border-radius:10px;"></div>
             <div class="brand-text">
-                <h2>Madhav Kunj</h2>
+                <h2>MalikSync</h2>
                 <p>Utility Management</p>
             </div>
         </div>

@@ -1,5 +1,5 @@
 <?php
-// config.php - Global configuration for the Rent Manager System
+// config.php - Global configuration for the MalikSync
 
 $dedicatedWorkspace = getenv('RMS_WORKSPACE') !== false;
 define('HOUSE_NAME', getenv('RMS_PROPERTY_NAME') ?: ($dedicatedWorkspace ? 'Rental workspace' : 'Madhav Kunj'));
@@ -10,7 +10,8 @@ if (file_exists(__DIR__ . '/db_credentials.php')) require_once __DIR__ . '/db_cr
 define('PAYMENT_SECRET_KEY', getenv('RMS_PAYMENT_SECRET') ?: ($dedicatedWorkspace ? '' : ($RMS_PAYMENT_SECRET ?? '')));
 
 define('RMS_UPI_PAYEE', getenv('RMS_UPI_PAYEE') ?: (getenv('RMS_UPI_ID') ?: ''));
-define('SYSTEM_NAME', 'Rent Manager');
+define('SYSTEM_NAME', 'MalikSync');
+define('SYSTEM_TAGLINE', 'Owners and Residents, Connected.');
 define('DEFAULT_RATE', 8.00);
 
 // Secret key for automated tasks (Cron Jobs)

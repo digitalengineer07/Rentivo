@@ -90,8 +90,8 @@ while ($row = mysqli_fetch_assoc($res)) $recharges[] = $row;
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta charset="UTF-8">
-    <title>Meter Recharges | <?php echo HOUSE_NAME; ?></title>
-    <link rel="icon" type="image/png" href="../assets/img/favicon.png">
+    <title>Meter Recharges | MalikSync</title>
+    <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css">
     <style>

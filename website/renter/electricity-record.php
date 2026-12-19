@@ -19,7 +19,7 @@ $user = mysqli_fetch_assoc($user_res);
 mysqli_stmt_close($stmt);
 
 // Constants
-if(!defined('HOUSE_NAME')) define('HOUSE_NAME', 'Madhav Kunj');
+if(!defined('HOUSE_NAME')) define('HOUSE_NAME', 'Rental workspace');
 
 // Get current year
 $current_year = date("Y");
@@ -90,7 +90,8 @@ function money($val) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Electricity Record - <?php echo HOUSE_NAME; ?></title>
+    <title>Electricity Record - MalikSync</title>
+    <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
     <link rel="stylesheet" href="../assets/css/admin-design-system.css?v=<?php echo time(); ?>">

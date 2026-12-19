@@ -1,8 +1,9 @@
-const CACHE_NAME = 'rms-v4';
+const CACHE_NAME = 'maliksync-v5';
 const urlsToCache = [
   'assets/css/main.css',
   'assets/css/admin-design-system.css',
-  'assets/img/logo.png'
+  'assets/img/logo.png?v=maliksync',
+  'assets/img/favicon.png?v=maliksync'
 ];
 
 self.addEventListener('install', event => {

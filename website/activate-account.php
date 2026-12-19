@@ -36,6 +36,7 @@ unset($_SESSION['resident_activation_completed']);
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Set up resident account</title>
+    <link rel="icon" type="image/png" href="assets/img/favicon.png?v=maliksync">
     <link rel="stylesheet" href="assets/css/admin-design-system.css">
     <style>
         main { max-width: 32rem; margin: 2rem auto; padding: 1rem; }
@@ -45,6 +46,7 @@ unset($_SESSION['resident_activation_completed']);
 </head>
 <body>
 <main>
+    <img src="assets/img/logo.png?v=maliksync" alt="MalikSync" width="48" height="48" style="display:block; width:48px; height:48px; object-fit:contain; border-radius:12px;">
     <h1>Set up your resident account</h1>
     <?php if ($complete): ?>
         <p>Your password is ready. Sign in with the username your landlord shared.</p>
