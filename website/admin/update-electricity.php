@@ -254,6 +254,7 @@ if ($elec_id > 0) {
             .welcome h1 { font-size: 26px; }
         }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

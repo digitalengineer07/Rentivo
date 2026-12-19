@@ -43,6 +43,7 @@ unset($_SESSION['resident_activation_completed']);
         label, input { display: block; width: 100%; }
         input { margin: .35rem 0 1rem; padding: .7rem; box-sizing: border-box; }
     </style>
+<link rel="stylesheet" href="assets/css/scrollbars.css?v=1">
 </head>
 <body>
 <main>

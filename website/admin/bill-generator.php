@@ -620,6 +620,7 @@ $admin_user = s($_SESSION['admin']);
             width: 100%;
         }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 
 <body>

@@ -180,6 +180,7 @@ if ($renter_id > 0) {
         }
         [contenteditable="true"]:hover { background: rgba(99,102,241,0.05); outline: 2px dashed var(--primary); border-radius: 4px; }
     </style>
+<link rel="stylesheet" href="assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

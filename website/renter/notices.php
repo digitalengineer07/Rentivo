@@ -591,6 +591,7 @@ if (isset($_GET['ajax_id'])) {
 
 
 </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body style="display: block;">
 <div class="app-container">

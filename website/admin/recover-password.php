@@ -44,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Admin password recovery</title>
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css">
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 <main style="padding: 24px; max-width: 32rem; margin: auto">

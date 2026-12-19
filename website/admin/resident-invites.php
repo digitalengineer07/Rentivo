@@ -41,6 +41,7 @@ $selected = (int)($_GET['resident'] ?? 0);
     <title>Resident invites</title>
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css">
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 <?php include __DIR__ . '/sidebar.php'; ?>

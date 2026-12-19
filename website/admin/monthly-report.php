@@ -87,6 +87,7 @@ $disp_total = $disp_rent + $disp_elec;
             }
         }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

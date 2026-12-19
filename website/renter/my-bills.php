@@ -855,6 +855,7 @@ $bills_paid_count = (int)($elec_data['cnt'] + $rent_data['cnt']);
 
 
 </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body style="display: block;"> <!-- Overriding body:flex from design-system -->
 

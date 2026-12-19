@@ -612,6 +612,7 @@ $aadhaar_file = $user['aadhaar_file'] ?? null;
             background: #0F172A !important;
         }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body class="<?php echo ($is_dark ?? false) ? 'dark-theme' : ''; ?>" style="display: block;">
 

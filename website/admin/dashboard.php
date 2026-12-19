@@ -150,6 +150,7 @@ $recent_transactions = mysqli_query($conn, $unified_tx_sql);
       }
     </script>
     <script src="../assets/js/pwa.js" defer></script>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

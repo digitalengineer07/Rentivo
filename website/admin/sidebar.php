@@ -16,6 +16,7 @@ if (!isset($current_page)) {
     })();
 </script>
 
+<link rel="stylesheet" href="../assets/css/admin-panel.css?v=1">
 <div class="mobile-toggle" id="sidebarToggle">
     <i class='bx bx-menu'></i>
 </div>

@@ -205,6 +205,7 @@ $admin_user = s($_SESSION['admin']);
     </style>
 <script src="../assets/js/vendor/toqr/toqr.js"></script>
 <script src="../assets/js/payment-qr.js"></script>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

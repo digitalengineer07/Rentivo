@@ -20,6 +20,7 @@ $submittedUsername = is_string($_POST['username'] ?? null) ? $_POST['username'] 
     <link rel="manifest" href="<?= s($assetPrefix) ?>manifest.json">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
     <link rel="stylesheet" href="<?= s($assetPrefix) ?>assets/css/landing.css?v=5">
+<link rel="stylesheet" href="<?= s($assetPrefix) ?>assets/css/scrollbars.css?v=1">
 </head>
 <body>
 <div class="scene" aria-hidden="true"><img src="<?= s($assetPrefix) ?>assets/img/landing-scene.svg" alt=""></div>

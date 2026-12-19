@@ -1,0 +1,134 @@
+/* Shared by the authenticated admin views. */
+@media screen {
+    :root {
+        --primary-purple: #6045e8;
+        --primary-hover: #5034c8;
+        --bg-main: #f6f6fc;
+        --text-dark: #191934;
+        --text-gray: #606581;
+        --border: #e4e4f1;
+        --card-shadow: 0 5px 18px rgba(38, 25, 97, .045);
+        --admin-tint: #f1efff;
+        --admin-accent: #5338cf;
+        --admin-gradient: linear-gradient(115deg, #5134cb, #7351ed 72%, #8658eb);
+    }
+    :root.dark-theme, body.dark-theme {
+        --bg-main: #101123;
+        --white: #1a1c33;
+        --text-dark: #f5f4ff;
+        --text-gray: #b7b9d5;
+        --border: #323552;
+        --admin-tint: #282647;
+        --admin-accent: #c3b8ff;
+        --card-shadow: 0 5px 18px rgba(0, 0, 0, .14);
+    }
+    body {
+        background: radial-gradient(ellipse at 65% 0, #805cff10, transparent 580px), var(--bg-main);
+    }
+    #mainSidebar {
+        box-shadow: 5px 0 26px #26196108;
+    }
+    #mainSidebar .brand-icon-wrapper {
+        border-radius: 13px;
+        box-shadow: 0 4px 14px #624bff30;
+    }
+    #mainSidebar .nav {
+        scrollbar-width: thin;
+        scrollbar-color: #a394e4 transparent !important;
+    }
+    #mainSidebar .nav-item {
+        border-radius: 12px;
+        font-weight: 600;
+    }
+    #mainSidebar .nav-item:not(.active):hover {
+        background: var(--admin-tint);
+        color: var(--admin-accent);
+    }
+    #mainSidebar .nav-item.active {
+        color: white;
+        background: var(--admin-gradient);
+        box-shadow: 0 4px 10px #6045e82b;
+    }
+    .main .welcome-header, .main .pv-page-header-banner {
+        background:
+            radial-gradient(circle at 87% -65%, transparent 0 155px, #ffffff12 156px 196px, transparent 197px 236px, #ffffff0e 237px 275px, transparent 276px),
+            var(--admin-gradient) !important;
+        box-shadow: 0 10px 24px #5632bd24 !important;
+    }
+    .main .welcome-header::after { content: none; }
+    .main :is(h1, .page-title, .panel-header h2) { letter-spacing: -.025em; }
+    .main :is(.panel, .kpi-card, .stats-card-mini, .chart-box) {
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        box-shadow: var(--card-shadow);
+        min-width: 0;
+    }
+    .main .kpi-card:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 8px 22px #5940bf1a !important;
+    }
+    .main .kpi-value, .main td { font-variant-numeric: tabular-nums; }
+    .main .kpi-value {
+        letter-spacing: -.025em;
+        overflow-wrap: anywhere;
+    }
+    .main .kpi-label { letter-spacing: .035em; }
+    .main .btn-primary {
+        background: var(--admin-gradient);
+        color: white;
+        box-shadow: 0 4px 10px #6045e826;
+    }
+    .main .btn-primary:hover { background: var(--primary-hover); }
+    .main :is(.form-group, .search-bar) :is(input, select, textarea):focus {
+        border-color: var(--primary-purple);
+        box-shadow: 0 0 0 3px #7958ff24;
+    }
+    :is(.main, #mainSidebar) :is(a, button, input, textarea, select):focus-visible {
+        outline: 2px solid var(--admin-accent);
+        outline-offset: 3px;
+    }
+    .main .table-responsive thead th {
+        background: var(--admin-tint);
+        color: var(--admin-accent);
+    }
+    .main .table-responsive tbody tr:hover { background-color: #8468ff0c; }
+}
+
+@media screen and (min-width: 1025px) {
+    #mainSidebar { padding: 20px 14px 14px; }
+    #mainSidebar .brand { margin-bottom: 22px; }
+    #mainSidebar .nav { gap: 4px; padding-right: 6px; }
+    #mainSidebar .nav-item { padding: 11px 14px; }
+    .main > .header {
+        position: relative;
+        margin: -12px 0 22px;
+        padding: 12px 18px;
+        background: var(--white);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        box-shadow: var(--card-shadow);
+    }
+    .main .header-content { gap: 16px; }
+    .main .header .search-bar { min-width: 0; max-width: 52%; }
+    .main .header .search-bar input { background: var(--bg-main); }
+    .main .header .icon-btn:hover { background: var(--admin-tint); color: var(--admin-accent); }
+    .main .welcome-header {
+        margin: 0 0 22px !important;
+        padding: 26px 30px !important;
+        align-items: center;
+    }
+    .main .kpi-grid { gap: 18px; margin-bottom: 24px; }
+    .main .kpi-card { padding: 20px !important; gap: 10px; }
+    .main .kpi-card .kpi-header { margin-bottom: 0; }
+    .main .kpi-card .kpi-value {
+        font-size: clamp(21px, 1.85vw, 29px) !important;
+        margin: 4px 0 0 !important;
+    }
+}
+
+@media screen and (max-width: 768px) {
+    .main .welcome-header { padding: 22px 16px !important; margin-bottom: 18px !important; }
+    .main .kpi-grid .kpi-card { padding: 14px 9px !important; gap: 6px; }
+    .main .kpi-card .kpi-value { font-size: clamp(15px, 4.2vw, 21px) !important; margin: 0 !important; }
+    .main .kpi-card .kpi-label { font-size: 11px !important; }
+}

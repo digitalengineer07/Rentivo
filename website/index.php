@@ -24,17 +24,18 @@ getCsrfToken();
 <meta name="description" content="Manage your property, bills, and payments with MalikSync.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="assets/css/landing.css?v=7">
+<link rel="stylesheet" href="assets/css/landing.css?v=10">
+<link rel="stylesheet" href="assets/css/scrollbars.css?v=1">
 </head>
-<body>
+<body class="home-page">
 <div class="scene" aria-hidden="true"><img src="assets/img/landing-scene.svg" alt=""></div>
 <div class="shade"></div>
 <div class="page">
- <header class="top">
+ <header class="top home-header">
   <a class="logo" href="index.php" aria-label="MalikSync home"><img src="assets/img/logo.png?v=maliksync" alt="" width="46" height="46"><span><b>MalikSync</b><small><?= s(SYSTEM_TAGLINE) ?></small></span></a>
   <span class="sp"></span>
-  <a class="tl" href="privacy-policy.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span>Secure</span></a>
-  <a class="tl" href="activate-account.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><span>Activate account</span></a>
+  <a class="tl" aria-label="Security and privacy" href="privacy-policy.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg><span>Secure</span></a>
+  <a class="tl" aria-label="Activate account" href="activate-account.php"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M16 9l2 2 4-4"/><circle cx="9" cy="7" r="4"/></svg><span>Activate account</span></a>
   <a class="help" href="forgot-password.php"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg>Help</a>
  </header>
 

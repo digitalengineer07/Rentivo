@@ -1,0 +1,20 @@
+/* Consistent scrollbar colors for native page and panel scrolling. */
+* {
+    scrollbar-color: #8b5cf6 #ede9fe !important;
+}
+*::-webkit-scrollbar-thumb {
+    background: #8b5cf6 !important;
+    border-radius: 999px;
+}
+*::-webkit-scrollbar-track {
+    background: #ede9fe !important;
+}
+*::-webkit-scrollbar-thumb:hover {
+    background: #6d28d9 !important;
+}
+html:has(body.home-page) {
+    scrollbar-width: none;
+}
+html:has(body.home-page)::-webkit-scrollbar {
+    display: none;
+}

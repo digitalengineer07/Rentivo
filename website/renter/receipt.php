@@ -920,6 +920,7 @@ $receipt['account_holder'] = HOUSE_NAME;
         }
 
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
     

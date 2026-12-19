@@ -609,6 +609,7 @@ $show_banner = ($is_late && !empty($overdue_list));
         }
 
 </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body style="display: block;"> <!-- Overriding body:flex from design-system -->
 

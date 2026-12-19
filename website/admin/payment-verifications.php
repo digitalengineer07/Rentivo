@@ -525,6 +525,7 @@ if ($res) {
         .dark-theme .pv-action-btn.approve { background: rgba(16, 185, 129, 0.15); color: #10B981; }
         .dark-theme .pv-action-btn.reject { background: rgba(239, 68, 68, 0.15); color: #EF4444; }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 
