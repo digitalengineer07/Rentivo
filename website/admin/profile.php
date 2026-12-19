@@ -66,6 +66,7 @@ $recent_bills = mysqli_query($conn, "
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css">
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

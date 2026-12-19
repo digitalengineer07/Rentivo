@@ -174,6 +174,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       .otp-inputs input { width: 45px; height: 55px; text-align: center; font-size: 24px; font-weight: 700; border-radius: 12px; border: 1.5px solid #e2e8f0; background: rgba(255,255,255,0.8); }
       .otp-inputs input:focus { border-color: #6366f1; outline: none; background: white; }
   </style>
+<link rel="stylesheet" href="assets/css/scrollbars.css?v=1">
 </head>
 <body class="bg-mesh-glass centered-layout">
 

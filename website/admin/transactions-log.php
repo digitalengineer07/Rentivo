@@ -116,6 +116,7 @@ $total_pages = ceil($total_rows / $limit);
             tbody td:last-child::before { display: none; }
         }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

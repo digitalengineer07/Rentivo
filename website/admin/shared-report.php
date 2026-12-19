@@ -79,6 +79,7 @@ header('Cache-Control: private, no-store');
         .action-link { color: var(--primary-purple); font-weight: 600; text-decoration: none; font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
         .action-link:hover { text-decoration: underline; }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body style="padding: 20px;">
 

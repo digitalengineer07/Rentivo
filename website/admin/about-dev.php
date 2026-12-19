@@ -220,6 +220,7 @@ if (!isset($_SESSION['admin'])) {
         .img-container img { max-width: 100%; display: block; }
         .crop-controls { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

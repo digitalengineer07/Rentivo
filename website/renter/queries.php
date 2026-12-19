@@ -521,6 +521,7 @@ mysqli_stmt_close($stmt);
         }
 
 </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body style="display: block;">
 <div class="app-container">

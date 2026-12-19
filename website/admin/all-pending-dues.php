@@ -92,6 +92,7 @@ while($row = mysqli_fetch_assoc($res2)) {
             gap: 24px;
         }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

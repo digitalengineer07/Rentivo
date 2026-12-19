@@ -525,3 +525,30 @@ a:focus-visible,button:focus-visible{outline:3px solid #c4b5fd;outline-offset:4p
   .home-header .logo b {font-size:18px}
   .home-header .help {padding:8px 10px;font-size:13px;gap:5px}
 }
+
+/* Fit the entry screen into ordinary laptop-height viewports. */
+@media (min-width: 981px) and (max-height: 900px) {
+    .home-page .page { padding-block: 12px; }
+    .home-page .entry-main { padding-block: 12px; gap: 32px; }
+    .home-page .entry-card { padding: 20px 24px; }
+    .home-page .entry-mode { margin-bottom: 12px; }
+    .home-page .entry-card .seg { margin-block: 12px; }
+    .home-page .entry-form label { margin-block: 10px 5px; }
+    .home-page .entry-form .in input { height: 48px; }
+    .home-page .entry-form .cta { margin-top: 16px; min-height: 48px; }
+    .home-page .entry-card .terms { margin-top: 12px; }
+    .home-page .trust .t { padding: 9px 12px; gap: 10px; }
+    .home-page .foot { margin-top: 8px; }
+}
+@media (min-width: 981px) and (max-height: 740px) {
+    .home-page .entry-card { padding: 15px 20px; }
+    .home-page .entry-heading h2 { font-size: 28px; }
+    .home-page .entry-mode > *, .home-page .entry-card .seg button { min-height: 36px; }
+    .home-page .entry-form .in input { height: 44px; }
+    .home-page .entry-card .seg { margin-block: 8px; }
+    .home-page .entry-form .cta { margin-top: 12px; }
+    .home-page .trust .t > .ic { width: 36px; height: 36px; flex-basis: 36px; }
+    .home-page h1 { font-size: clamp(36px, 4.4vw, 52px); }
+    .home-page .lead { margin-bottom: 14px; }
+    .home-page .bar { margin-block: 12px; }
+}

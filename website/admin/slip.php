@@ -732,6 +732,7 @@ if (!isset($_SESSION['admin']) && isset($_SESSION['user_id'])) {
             }
         }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

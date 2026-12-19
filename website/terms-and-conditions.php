@@ -160,6 +160,7 @@ require_once "config.php";
             h2 { font-size: 18px; }
         }
     </style>
+<link rel="stylesheet" href="assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

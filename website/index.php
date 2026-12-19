@@ -24,9 +24,10 @@ getCsrfToken();
 <meta name="description" content="Manage your property, bills, and payments with MalikSync.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="assets/css/landing.css?v=9">
+<link rel="stylesheet" href="assets/css/landing.css?v=10">
+<link rel="stylesheet" href="assets/css/scrollbars.css?v=1">
 </head>
-<body>
+<body class="home-page">
 <div class="scene" aria-hidden="true"><img src="assets/img/landing-scene.svg" alt=""></div>
 <div class="shade"></div>
 <div class="page">

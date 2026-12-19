@@ -31,6 +31,7 @@ $history = mysqli_query($conn, "SELECT h.*, u.name as renter_name, u.room_no FRO
             margin: 0 auto;
         }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

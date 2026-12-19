@@ -98,6 +98,7 @@ while ($row = mysqli_fetch_assoc($res)) $announcements[] = $row;
             }
         }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

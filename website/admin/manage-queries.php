@@ -90,6 +90,7 @@ $queries_res = mysqli_query($conn, "
             .query-action-form button { width: 100%; justify-content: center; }
         }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 

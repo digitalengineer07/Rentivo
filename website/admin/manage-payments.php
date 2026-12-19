@@ -164,6 +164,7 @@ while ($row = mysqli_fetch_assoc($users_res)) $all_users[] = $row;
         .btn-delete { background: rgba(239, 68, 68, 0.1); color: #EF4444; }
         .btn-delete:hover { background: #EF4444; color: white; }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
     <?php include "sidebar.php"; ?>

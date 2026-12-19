@@ -188,6 +188,7 @@ while ($row = mysqli_fetch_assoc($users_res)) {
         .dark-theme .filter-bar select, .dark-theme .filter-bar button:not(.btn-primary), .dark-theme .filter-input { background: var(--bg-main); border-color: var(--border); color: var(--text-dark); }
         .dark-theme tr:hover { background: rgba(255,255,255,0.02); }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body class="<?php echo isset($_COOKIE['theme']) && $_COOKIE['theme'] === 'dark' ? 'dark-theme' : ''; ?>">
     <?php include "sidebar.php"; ?>

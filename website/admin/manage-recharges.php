@@ -113,6 +113,7 @@ while ($row = mysqli_fetch_assoc($res)) $recharges[] = $row;
             td:last-child { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 12px !important; }
         }
     </style>
+<link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
 
