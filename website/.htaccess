@@ -1,0 +1,138 @@
+# Disable directory browsing
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule "(^|/)\.(git|git_backup)(/|$)" - [F,END,NC]
+    RewriteRule "^uploads/(documents|aadhaar|agreements|bills|queries|meter_readings|profiles)(?:/|$)" "view_document.php" [QSD,END,NC]
+</IfModule>
+
+# Set default index file
+DirectoryIndex index.php
+
+# Apache 2.4+ - Modern Security
+<IfModule mod_authz_core.c>
+    <FilesMatch "^(db|config|.*credentials)\.php$">
+        Require all denied
+    </FilesMatch>
+    <Files "schema.json">
+        Require all denied
+    </Files>
+    # Prevent access to sensitive files
+    <FilesMatch "^\.|\.(txt|sql|log|ini|sqlite|sqlite3|sh|bak|swp|dist|exe|bin|zip)$">
+        Require all denied
+    </FilesMatch>
+    
+    # Allow specific files that are needed
+    <Files "README.txt">
+        Require all granted
+    </Files>
+    <Files "manifest.json">
+        Require all granted
+    </Files>
+</IfModule>
+
+# PHP Security & Settings
+<IfModule mod_php7.c>
+    php_value upload_max_filesize 64M
+    php_value post_max_size 64M
+    php_value max_execution_time 300
+    php_value memory_limit 256M
+</IfModule>
+
+<IfModule mod_php8.c>
+    php_value upload_max_filesize 64M
+    php_value post_max_size 64M
+    php_value max_execution_time 300
+    php_value memory_limit 256M
+</IfModule>
+
+# Browser Caching & Compatibility
+<IfModule mod_headers.c>
+    # Fix for Edge/Chrome Service Worker issues on some hosts
+    Header set Access-Control-Allow-Origin "*"
+    # Security Headers
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-XSS-Protection "1; mode=block"
+    Header set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+# Set UTF-8
+AddDefaultCharset UTF-8
+
+# ----------------------------------------------------------------------
+# | Performance Optimizations (GZIP & Caching)                         |
+# ----------------------------------------------------------------------
+
+# 1. GZIP Compression (mod_deflate)
+<IfModule mod_deflate.c>
+    # Compress HTML, CSS, JavaScript, Text, XML and fonts
+    AddOutputFilterByType DEFLATE application/javascript
+    AddOutputFilterByType DEFLATE application/rss+xml
+    AddOutputFilterByType DEFLATE application/vnd.ms-fontobject
+    AddOutputFilterByType DEFLATE application/x-font
+    AddOutputFilterByType DEFLATE application/x-font-opentype
+    AddOutputFilterByType DEFLATE application/x-font-otf
+    AddOutputFilterByType DEFLATE application/x-font-truetype
+    AddOutputFilterByType DEFLATE application/x-font-ttf
+    AddOutputFilterByType DEFLATE application/x-javascript
+    AddOutputFilterByType DEFLATE application/xhtml+xml
+    AddOutputFilterByType DEFLATE application/xml
+    AddOutputFilterByType DEFLATE font/opentype
+    AddOutputFilterByType DEFLATE font/otf
+    AddOutputFilterByType DEFLATE font/ttf
+    AddOutputFilterByType DEFLATE image/svg+xml
+    AddOutputFilterByType DEFLATE image/x-icon
+    AddOutputFilterByType DEFLATE text/css
+    AddOutputFilterByType DEFLATE text/html
+    AddOutputFilterByType DEFLATE text/javascript
+    AddOutputFilterByType DEFLATE text/plain
+    AddOutputFilterByType DEFLATE text/xml
+</IfModule>
+
+# 2. Browser Caching (mod_expires)
+<IfModule mod_expires.c>
+    ExpiresActive On
+
+    # Images
+    ExpiresByType image/jpeg "access plus 1 year"
+    ExpiresByType image/gif "access plus 1 year"
+    ExpiresByType image/png "access plus 1 year"
+    ExpiresByType image/webp "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 1 year"
+    ExpiresByType image/x-icon "access plus 1 year"
+
+    # Video
+    ExpiresByType video/webm "access plus 1 year"
+    ExpiresByType video/mp4 "access plus 1 year"
+    ExpiresByType video/mpeg "access plus 1 year"
+
+    # Fonts
+    ExpiresByType font/ttf "access plus 1 year"
+    ExpiresByType font/otf "access plus 1 year"
+    ExpiresByType font/woff "access plus 1 year"
+    ExpiresByType font/woff2 "access plus 1 year"
+    ExpiresByType application/font-woff "access plus 1 year"
+
+    # CSS, JavaScript
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType text/javascript "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+
+    # Others
+    ExpiresByType application/pdf "access plus 1 month"
+    ExpiresByType image/vnd.microsoft.icon "access plus 1 year"
+</IfModule>
+
+# Override the static asset policy for authenticated document streams.
+<FilesMatch "^(view_document|download|download-agreement)\.php$">
+    <IfModule mod_expires.c>
+        ExpiresActive Off
+    </IfModule>
+    <IfModule mod_headers.c>
+        Header unset X-Frame-Options
+        Header always set X-Frame-Options "DENY"
+        Header unset Cache-Control
+        Header always set Cache-Control "private, no-store, no-cache, must-revalidate, max-age=0"
+    </IfModule>
+</FilesMatch>
