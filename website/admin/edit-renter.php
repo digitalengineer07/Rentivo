@@ -130,7 +130,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
             } else {
-                $error = "Update failed: " . mysqli_error($conn);
+                $error = match ($upd->errno) {
+                    30001 => 'This email or phone number is already registered.',
+                    30002 => 'Enter a valid ten-digit mobile number.',
+                    default => 'Unable to update resident details.'
+                };
             }
             mysqli_stmt_close($upd);
             

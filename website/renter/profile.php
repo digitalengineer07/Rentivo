@@ -11,6 +11,16 @@ if (!isset($_SESSION['user_id'])) {
 $user_id = (int) $_SESSION['user_id'];
 if (isset($_GET['user_id']) && (string)$user_id !== $_GET['user_id']) { http_response_code(404); exit; }
 
+header('Cache-Control: private, no-store');
+require_once __DIR__.'/../backend/includes/account_profiles.php';
+$linkedEmail = null;
+if (PHP_SAPI === 'cli-server' && getenv('RMS_LOCAL_PAYEE_FILE')) {
+    require_once __DIR__.'/../../tools/local_accounts.php';
+    $route = local_routes()->prepare('SELECT email FROM resident_routes WHERE workspace=? AND resident=?');
+    $route->execute([getenv('RMS_WORKSPACE'),$user_id]);
+    $linkedEmail = $route->fetchColumn() ?: null;
+    $route->closeCursor();
+}
 require_once "fetch_notifications.php";
 
 /* CSRF */
@@ -59,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_profile'])) {
 
         // Update DB
         if (empty($errmsg)) {
-            $email = trim($_POST['email'] ?? '');
+            $email = $linkedEmail ?? trim($_POST['email'] ?? '');
             $dob = empty($_POST['dob']) ? null : $_POST['dob'];
             $gender = empty($_POST['gender']) ? null : $_POST['gender'];
             $address = empty($_POST['address']) ? null : $_POST['address'];
@@ -90,12 +100,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_profile'])) {
                     // Update session name if it changed
                     $_SESSION['user_name'] = $name;
                 } else {
-                    $errmsg = "Database update failed.";
+                    $errmsg = match ($stmt->errno) {
+                        30001 => 'This email or phone number is already registered.',
+                        30002 => 'Enter a valid ten-digit mobile number.',
+                        default => 'Database update failed.'
+                    };
                 }
                 mysqli_stmt_close($stmt);
             }
             
-            logAction($conn, "renter", $user_id, "Updated profile and files");
+            if ($success) logAction($conn, "renter", $user_id, "Updated profile and files");
         }
     }
 }
@@ -148,6 +162,8 @@ mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $res = mysqli_stmt_get_result($stmt);
 $user = mysqli_fetch_assoc($res);
+if (!$user) { http_response_code(404); exit; }
+$connection = resident_profile_connection($conn,$user);
 mysqli_stmt_close($stmt);
 
 /* Fetch electricity records for this user, recent first */
@@ -172,7 +188,7 @@ $aadhaar_file = $user['aadhaar_file'] ?? null;
     
     <!-- Immediate Theme Setter to prevent flashes -->
     <script>
-        window.HOUSE_NAME = <?php echo json_encode(HOUSE_NAME); ?>;
+        window.HOUSE_NAME = <?php echo json_encode($connection['Property'],JSON_HEX_TAG); ?>;
         (function() {
             if (localStorage.getItem('theme') === 'dark') {
                 document.documentElement.classList.add('dark-theme');
@@ -664,7 +680,7 @@ $aadhaar_file = $user['aadhaar_file'] ?? null;
                     </div>
                     <div>
                         <label style="display: block; font-size: 13px; font-weight: 600; color: var(--text-dark); margin-bottom: 8px;">Email Address</label>
-                        <input type="email" name="email" value="<?php echo htmlspecialchars($user['email'] ?? ''); ?>" style="width: 100%; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg-main); font-size: 13px; box-sizing: border-box;">
+                        <input type="email" name="email" <?= $linkedEmail ? 'readonly' : '' ?> value="<?php echo htmlspecialchars($user['email'] ?? ''); ?>" style="width: 100%; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg-main); font-size: 13px; box-sizing: border-box;">
                     </div>
                     <div>
                         <label style="display: block; font-size: 13px; font-weight: 600; color: var(--text-dark); margin-bottom: 8px;">Phone Number</label>

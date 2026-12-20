@@ -34,7 +34,7 @@ function workspace_create_first_admin($conn, string $username, string $password,
             if ($assignId === null) {
                 $id = enrollment_landlord_code($conn, $admin);
             } else {
-                $id = workspace_landlord_id($assignId());
+                $id = workspace_landlord_id($assignId($admin));
                 accounting_query($conn, "INSERT INTO landlord_codes(admin_id,code) VALUES($admin,'$id')");
             }
             return $onCreated ? $onCreated($admin, $hash, $id) : $id;
@@ -44,7 +44,7 @@ function workspace_create_first_admin($conn, string $username, string $password,
     }
 }
 
-function workspace_signup($conn, string $activationCode, string $username, string $password, callable $onCreated): array {
+function workspace_signup($conn, string $activationCode, string $username, string $password, callable $onCreated, ?callable $saveContacts = null): array {
     $workspace = getenv('RMS_WORKSPACE');
     $activationHash = getenv('RMS_WORKSPACE_ACTIVATION_HASH');
     $expiry = filter_var(getenv('RMS_WORKSPACE_ACTIVATION_EXPIRES_AT'), FILTER_VALIDATE_INT);
@@ -61,7 +61,9 @@ function workspace_signup($conn, string $activationCode, string $username, strin
         throw new InvalidArgumentException('This activation code has already been used.');
     }
     if (!workspace_activation_current($expiry)) throw new InvalidArgumentException('The activation code has expired.');
-    $result = workspace_create_first_admin($conn, $username, $password, function () use ($activationHash, $expiry) {
+    $result = workspace_create_first_admin($conn, $username, $password, function (int $admin) use ($activationHash, $expiry, $saveContacts) {
+        // Reject duplicate contacts inside the tenant transaction before publishing a code.
+        if ($saveContacts) $saveContacts($admin);
         if (!workspace_activation_current($expiry)) throw new InvalidArgumentException('The activation code has expired.');
         $assignment = workspace_directory_call('reserve_activation', ['code_hash'=>$activationHash]);
         $id = $assignment['id'] ?? null;

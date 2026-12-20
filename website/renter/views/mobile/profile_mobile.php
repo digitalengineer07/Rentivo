@@ -402,6 +402,16 @@ $linked_docs_count = (!empty($user['aadhaar_file']) ? 1 : 0) + (!empty($user['ag
             </div>
         </div>
 
+        <section class="mp-menu-list" aria-label="Your account">
+            <?php foreach ($connection + ['Account status'=>ucfirst($user['status'] ?? 'Unknown'),
+                ($linkedEmail ? 'Login email' : 'Contact email')=>$linkedEmail ?? ($user['email'] ?: 'Not recorded')] as $key=>$value): ?>
+                <div class="mp-menu-item">
+                    <div class="mp-menu-text" style="min-width:0;overflow-wrap:anywhere">
+                        <p><?= s($key) ?></p><h3><?= s($value) ?></h3>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </section>
         <div class="mp-menu-list">
             <a href="javascript:void(0);" class="mp-menu-item" onclick="if(typeof openProfileSection === 'function') openProfileSection('basic');">
                 <div class="mp-menu-icon"><i class='bx bx-user'></i></div>

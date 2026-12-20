@@ -201,7 +201,7 @@
                     </div>
                     <div class="residence-item">
                         <div class="residence-icon"><i class='bx bx-map-alt'></i></div>
-                        <div class="residence-info"><h4>Property Name</h4><p><?php echo HOUSE_NAME; ?> Apartments</p></div>
+                        <div class="residence-info"><h4>Property Name</h4><p><?= s($connection['Property']) ?></p></div>
                     </div>
                     <div class="residence-item">
                         <div class="residence-icon"><i class='bx bx-layer'></i></div>
@@ -209,7 +209,7 @@
                     </div>
                     <div class="residence-item">
                         <div class="residence-icon"><i class='bx bx-calendar-event'></i></div>
-                        <div class="residence-info"><h4>Move-in Date</h4><p><?php echo $user['joining_date'] ? date('d M Y', strtotime($user['joining_date'])) : '01 Jan 2024'; ?></p></div>
+                        <div class="residence-info"><h4>Move-in Date</h4><p><?php echo $user['joining_date'] ? date('d M Y', strtotime($user['joining_date'])) : 'Not recorded'; ?></p></div>
                     </div>
                     <div class="residence-item">
                         <div class="residence-icon"><i class='bx bx-rupee'></i></div>
@@ -281,27 +281,25 @@
                         </div>
                     </div>
                     <div class="info-row">
-                        <div class="info-label"><i class='bx bx-envelope'></i> Login Email</div>
+                        <div class="info-label"><i class='bx bx-envelope'></i> <?= $linkedEmail ? 'Login email' : 'Contact email' ?></div>
                         <?php
-                        $login_email = $user['email'] ?: 'user@example.com';
+                        $login_email = $linkedEmail ?? ($user['email'] ?: 'Not recorded');
                         $len_login = strlen($login_email);
                         $fs_login = $len_login > 30 ? '11px' : ($len_login > 24 ? '12px' : ($len_login > 18 ? '13px' : '14px'));
                         ?>
                         <div style="display: flex; align-items: center; gap: 12px; max-width: 70%;">
-                            <div class="info-value" style="font-size: <?php echo $fs_login; ?>; max-width: 100%; white-space: nowrap;"><?php echo htmlspecialchars($login_email); ?></div>
-                            <button type="button" class="btn-outline" style="padding: 4px 12px; flex-shrink: 0;" onclick="if(typeof openProfileSection === 'function') openProfileSection('all'); var ep = document.getElementById('editProfileModal'); if(ep) { ep.style.display='flex'; setTimeout(function(){ var ei = ep.querySelector('input[name=\'email\']'); if(ei) { ei.focus(); ei.select(); } }, 100); } return false;">Change</button>
+                            <div class="info-value" style="font-size: <?php echo $fs_login; ?>; max-width: 100%; overflow-wrap:anywhere;"><?php echo htmlspecialchars($login_email); ?></div>
                         </div>
                     </div>
+                    <?php foreach (['Landlord','Landlord code'] as $key): ?>
                     <div class="info-row">
-                        <div class="info-label"><i class='bx bx-shield-quarter'></i> Two-Factor Auth</div>
-                        <div style="display: flex; align-items: center; gap: 12px;">
-                            <div class="info-value value-green">Enabled</div>
-                            <button class="btn-outline" style="padding: 4px 12px; flex-shrink: 0;">Manage</button>
-                        </div>
+                        <div class="info-label"><i class="bx bx-buildings"></i> <?= s($key) ?></div>
+                        <div class="info-value" style="overflow-wrap:anywhere"><?= s($connection[$key]) ?></div>
                     </div>
+                    <?php endforeach; ?>
                     <div class="info-row">
                         <div class="info-label"><i class='bx bx-info-circle'></i> Account Status</div>
-                        <div class="info-value value-green">Active</div>
+                        <div class="info-value"><?= s(ucfirst($user['status'] ?? 'Unknown')) ?></div>
                     </div>
                 </div>
             </div>

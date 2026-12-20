@@ -64,7 +64,7 @@ if (!$name) {
 }
 
 try {
-    $stmt = mysqli_prepare($conn, "UPDATE users SET name = ?, phone = ?, whatsapp = ?, email = ? WHERE id = ?");
+    $stmt = mysqli_prepare($conn, "UPDATE users SET name = ?, phone = COALESCE(?,phone), whatsapp = ?, email = COALESCE(?,email) WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "ssssi", $name, $phone, $whatsapp, $email, $user_id);
     
     if (mysqli_stmt_execute($stmt)) {
@@ -73,12 +73,18 @@ try {
             "message" => "Profile updated successfully."
         ]);
     } else {
-        throw new Exception(mysqli_error($conn));
+        throw new RuntimeException('Profile update failed', $stmt->errno);
     }
 
     mysqli_stmt_close($stmt);
 
 } catch (Exception $e) {
+    if (in_array($e->getCode(), [30001,30002], true)) {
+        http_response_code($e->getCode() === 30001 ? 409 : 422);
+        echo json_encode(['status'=>'error','message'=>$e->getCode() === 30001
+            ? 'This email or phone number is already registered.' : 'Enter a valid ten-digit mobile number.']);
+        exit;
+    }
     http_response_code(500);
     echo json_encode(["status" => "error", "message" => "Failed to update profile"]);
 }

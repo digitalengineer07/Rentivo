@@ -1,0 +1,23 @@
+.owner-profile {display:grid;gap:22px;min-width:0;padding-bottom:24px}
+.owner-banner {display:flex;align-items:center;justify-content:space-between;gap:24px;padding:clamp(22px,4vw,42px);border-radius:24px;background:linear-gradient(115deg,#503ad9,#8057ed);color:white}
+.owner-banner small {letter-spacing:.14em;font-weight:700;color:#e7e1ff}
+.owner-banner h1 {font-size:clamp(24px,3vw,36px);margin:8px 0;overflow-wrap:anywhere}
+.owner-banner p {color:#f0edff;margin:0;line-height:1.6}
+.owner-code {display:grid;gap:7px;min-width:216px;padding:18px 22px;background:#ffffff18;border:1px solid #ffffff4a;border-radius:18px}
+.owner-code strong {font-size:24px;letter-spacing:.12em;user-select:all}
+.owner-code button {border:none;background:white;color:#503ad9;font:inherit;font-weight:700;cursor:pointer;padding:10px;border-radius:11px}
+.owner-details {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.owner-profile .panel {margin:0;min-width:0;padding:24px}
+.owner-profile h2 {font-size:18px;margin:0 0 8px}
+.owner-profile dl {margin:0}
+.owner-profile dl div {display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:15px 0;border-bottom:1px solid var(--border,#e5e7f0)}
+.owner-profile dl div:last-child {border:none}
+.owner-profile dt {color:var(--text-gray);font-size:14px}
+.owner-profile dd {margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
+.owner-links {display:flex;gap:20px;flex-wrap:wrap}
+.owner-links a {color:var(--primary-purple,#624bff);font-weight:600}
+.owner-profile .panel-header {display:block}
+.owner-profile .pwd-input {width:100%;background:var(--bg-main);color:var(--text-dark);border:1px solid var(--border,#dde1f0);padding:14px;border-radius:12px}
+.owner-profile label {display:block;margin:12px 0 6px}
+@media(max-width:1050px){.owner-details{grid-template-columns:1fr;gap:14px}}
+@media(max-width:680px){.owner-banner{flex-direction:column;align-items:stretch}.owner-code{min-width:0}.owner-profile .panel{padding:18px}.owner-profile dl div{flex-direction:column;gap:5px}.owner-profile dd{text-align:left;max-width:100%}}

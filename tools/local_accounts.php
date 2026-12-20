@@ -145,7 +145,7 @@ function local_join_resident($conn, PDO $db, string $email, string $workspace): 
 
 function local_phone(string $value): string {
     $phone = preg_replace('/[\s()-]/','',trim($value));
-    if (!preg_match('/^(?:\+?91)?([0-9]{10})$/D',$phone,$m)) throw new InvalidArgumentException('Enter a ten-digit phone number.');
+    if (!preg_match('/^(?:\+?91|0)?([0-9]{10})$/D',$phone,$m)) throw new InvalidArgumentException('Enter a ten-digit phone number.');
     return $m[1];
 }
 
@@ -167,7 +167,8 @@ function local_owner_signup($conn): array {
     }
     mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
     return workspace_signup($conn,$_SESSION['activation'] ?? '', 'owner_'.bin2hex(random_bytes(8)),$_POST['password'],
-        function ($admin,$hash,$code) use ($conn,$email,$name,$phone,$dob,$property,$location,$floors,$count) {
+        fn($admin,$hash,$code) => ['id'=>$code],
+        function ($admin) use ($conn,$email,$name,$phone,$dob,$property,$location,$floors,$count) {
             $stmt = $conn->prepare('INSERT INTO properties(name) VALUES(?)');
             $stmt->bind_param('s',$property);
             $stmt->execute();
@@ -175,6 +176,5 @@ function local_owner_signup($conn): array {
             $stmt = $conn->prepare('INSERT INTO landlord_profiles(admin_id,email,full_name,phone,birth_date,property_id,location,floors,resident_count) VALUES(?,?,?,?,?,?,?,?,?)');
             $stmt->bind_param('issssisii',$admin,$email,$name,$phone,$dob,$id,$location,$floors,$count);
             $stmt->execute();
-            return ['id'=>$code];
         });
 }

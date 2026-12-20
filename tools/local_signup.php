@@ -54,6 +54,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } catch (InvalidArgumentException $e) {
         $error = $e->getMessage();
+    } catch (mysqli_sql_exception $e) {
+        $error = $e->getCode() === 30001 ? 'This email or phone number is already registered. Sign in or use different details.' : 'Account creation failed. Check your details.';
     } catch (Throwable $e) {
         error_log($e->getMessage());
         $error = 'Setup failed. Check the local server log.';

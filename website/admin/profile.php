@@ -1,9 +1,10 @@
 <?php
-// admin/profile.php - Admin's personal dashboard for tracking billing activity
+// Authenticated landlord profile
 require_once "../db.php";
 session_start();
 
-if (!isset($_SESSION['admin'])) {
+header('Cache-Control: private, no-store');
+if (!isset($_SESSION['admin'],$_SESSION['admin_id'])) {
     header("Location: login.php");
     exit;
 }
@@ -39,23 +40,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_pass'])) {
     }
 }
 
-/* Fetch Stats */
-$total_bills_res = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as count FROM electricity"));
-$total_bills = $total_bills_res['count'];
-
-$pending_elec = mysqli_fetch_assoc(mysqli_query($conn, "SELECT IFNULL(SUM(total_amount),0) as total FROM electricity WHERE status='Due'"));
-$pending_rent = mysqli_fetch_assoc(mysqli_query($conn, "SELECT IFNULL(SUM(rent_amount),0) as total FROM rent WHERE status='Due'"));
-$total_pending = $pending_elec['total'] + $pending_rent['total'];
-
-/* Recent Activity across all renters */
-$recent_bills = mysqli_query($conn, "
-    SELECT e.*, u.name as renter_name, u.room_no 
-    FROM electricity e 
-    JOIN users u ON e.user_id = u.id 
-    ORDER BY e.created_at DESC 
-    LIMIT 10
-");
-
+require_once __DIR__.'/../backend/includes/account_profiles.php';
+$owner = admin_profile_data($conn,$admin_id);
+$active = $conn->query("SELECT COUNT(*) FROM users WHERE status='active'")->fetch_row()[0];
+$sections = [
+    'Account details'=>[
+        'Full name'=>$owner['full_name'] ?? null,
+        'Sign-in email'=>$owner['email'] ?? null,
+        'Phone number'=>$owner['phone'] ?? null,
+        'Date of birth'=>empty($owner['birth_date']) ? null : date('d M Y',strtotime($owner['birth_date'])),
+        'Role'=>'Landlord / Administrator'
+    ],
+    'Property details'=>[
+        'Property name'=>$owner['property_name'] ?? HOUSE_NAME,
+        'Location'=>$owner['location'] ?? null,
+        'Floors'=>$owner['floors'] ?? null,
+        'Residents at registration'=>$owner['resident_count'] ?? null,
+        'Active residents in workspace'=>$active
+    ]
+];
+if (empty($owner['email'])) $sections['Account details']['Username'] = $_SESSION['admin'];
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -67,6 +71,7 @@ $recent_bills = mysqli_query($conn, "
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css">
 <link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
+<link rel="stylesheet" href="../assets/css/account-profile.css">
 </head>
 <body>
 
@@ -75,41 +80,41 @@ $recent_bills = mysqli_query($conn, "
 <main class="main">
     <?php include 'header.php'; ?>
 
-    <div class="welcome animate-up">
-        <h1>Admin Control Panel</h1>
-        <p>Consolidated overview of all property billing activity</p>
-    </div>
-
-    <div class="kpi-grid animate-up">
-        <div class="kpi-card">
-            <div class="kpi-header">
-                <i class='bx bx-file kpi-icon'></i>
+    <div class="owner-profile">
+        <section class="owner-banner">
+            <div>
+                <small>ADMIN PROFILE</small>
+                <h1><?= s($owner['full_name'] ?? $_SESSION['admin']) ?></h1>
+                <p>Share your landlord code with residents when they register.</p>
             </div>
-            <div class="kpi-value"><?php echo number_format($total_bills); ?></div>
-            <div class="kpi-label">Total Bills Generated</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-header">
-                <i class='bx bx-time-five kpi-icon' style="color: #F59E0B; background: rgba(245, 158, 11, 0.1);"></i>
+            <div class="owner-code">
+                <span>Landlord code</span>
+                <strong id="ownerCode"><?= s($owner['code'] ?? 'Not assigned') ?></strong>
+                <?php if (!empty($owner['code'])): ?>
+                <button type="button" id="copyCode" aria-live="polite"><i class="bx bx-copy"></i> Copy code</button>
+                <?php endif; ?>
             </div>
-            <div class="kpi-value" style="color: #F59E0B;">₹<?php echo format_inr($total_pending, 2); ?></div>
-            <div class="kpi-label">Awaiting Collection</div>
+        </section>
+        <div class="owner-details">
+            <?php foreach ($sections as $title=>$fields): ?>
+            <section class="panel">
+                <h2><?= s($title) ?></h2>
+                <dl>
+                <?php foreach ($fields as $label=>$value): ?>
+                    <div><dt><?= s($label) ?></dt><dd><?= s($value ?? 'Not recorded') ?></dd></div>
+                <?php endforeach; ?>
+                </dl>
+            </section>
+            <?php endforeach; ?>
         </div>
-        <div class="kpi-card">
-            <div class="kpi-header">
-                <i class='bx bx-user-pin kpi-icon' style="color: var(--primary-purple); background: rgba(98, 75, 255, 0.1);"></i>
-            </div>
-            <div class="kpi-value">System Ad.</div>
-            <div class="kpi-label">Account Role</div>
-        </div>
-    </div>
-
-    <div class="dashboard-grid-70 animate-up">
-        <div class="left-col" style="width: 100%;">
+        <nav class="owner-links" aria-label="Manage property">
+            <a href="manage-renters.php">Manage residents &rarr;</a>
+            <a href="tenancies.php">Properties &amp; settlements &rarr;</a>
+        </nav>
             <div class="panel">
                 <div class="panel-header">
                     <h2 style="font-size: 18px; font-weight: 700;">Security Settings</h2>
-                    <p style="font-size: 13px; color: var(--text-gray);">Update your administrative login credentials</p>
+                    <p style="font-size: 13px; color: var(--text-gray);">Use 12 to 72 characters with at least two character types.</p>
                 </div>
 
                 <?php if($success_msg): ?>
@@ -120,7 +125,7 @@ $recent_bills = mysqli_query($conn, "
 
                 <?php if($error_msg): ?>
                     <div style="background: #FEF2F2; color: #EF4444; padding: 12px; border-radius: 12px; font-size: 13px; margin-bottom: 20px; border: 1px solid #FEE2E2;">
-                        <i class='bx bx-error-circle'></i> <?php echo $error_msg; ?>
+                        <i class='bx bx-error-circle'></i> <?= s($error_msg) ?>
                     </div>
                 <?php endif; ?>
 
@@ -133,11 +138,11 @@ $recent_bills = mysqli_query($conn, "
                             <i class='bx bx-hide pwd-toggle' style="position: absolute; right: 16px; top: 14px; color: var(--text-gray); cursor: pointer; font-size: 20px;"></i>
                         </div>
                     </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div class="owner-details">
                         <div class="form-group">
                             <label>New Password</label>
                             <div style="position: relative;">
-                                <input type="password" name="new_password" placeholder="Min 6 chars" class="pwd-input" required style="padding-right: 40px;">
+                                <input type="password" name="new_password" placeholder="12+ characters" class="pwd-input" required style="padding-right: 40px;">
                                 <i class='bx bx-hide pwd-toggle' style="position: absolute; right: 16px; top: 14px; color: var(--text-gray); cursor: pointer; font-size: 20px;"></i>
                             </div>
                         </div>
@@ -155,48 +160,25 @@ $recent_bills = mysqli_query($conn, "
                 </form>
             </div>
 
-            <div class="panel">
-                <div class="panel-header">
-                    <h2 style="font-size: 18px; font-weight: 700;">Recent Billing Activity</h2>
-                    <div style="display: flex; gap: 8px;">
-                        <span class="badge" style="background: rgba(98, 75, 255, 0.1); color: var(--primary-purple);">Live Log</span>
-                    </div>
-                </div>
-        <div class="table-responsive">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Resident</th>
-                        <th>Month</th>
-                        <th>Amount</th>
-                        <th>Generated On</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php while($bill = mysqli_fetch_assoc($recent_bills)): ?>
-                    <tr>
-                        <td style="font-weight: 600;">
-                            <?php echo htmlspecialchars($bill['renter_name']); ?>
-                            <div style="font-size: 11px; font-weight: 400; color: var(--text-gray);">Room <?php echo htmlspecialchars($bill['room_no']); ?></div>
-                        </td>
-                        <td><?php echo htmlspecialchars($bill['month']); ?></td>
-                        <td style="font-weight: 700;">₹<?php echo format_inr($bill['total_amount'], 2); ?></td>
-                        <td style="color: var(--text-gray); font-size: 14px;"><?php echo date('M d, H:i', strtotime($bill['created_at'])); ?></td>
-                        <td>
-                            <a href="slip.php?elec_id=<?php echo $bill['id']; ?>" class="btn-outline" style="padding: 6px 12px; font-size: 11px;" target="_blank">View Slip</a>
-                        </td>
-                    </tr>
-                    <?php endwhile; ?>
-                </tbody>
-            </table>
-        </div>
     </div>
 </main>
 
 
 
 <script>
+    document.getElementById('copyCode')?.addEventListener('click', async function () {
+        const code = document.getElementById('ownerCode');
+        try {
+            await navigator.clipboard.writeText(code.textContent);
+            this.textContent = 'Copied';
+        } catch {
+            const range = document.createRange();
+            range.selectNodeContents(code);
+            window.getSelection().removeAllRanges();
+            window.getSelection().addRange(range);
+            this.textContent = 'Copy selected code';
+        }
+    });
     document.querySelectorAll('.pwd-toggle').forEach(icon => {
         icon.addEventListener('click', function() {
             const input = this.previousElementSibling;

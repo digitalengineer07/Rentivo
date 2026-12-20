@@ -1,5 +1,9 @@
 """Start isolated MalikSync workspaces on local XAMPP. Run from the project root."""
 import argparse
+if __package__:
+    from . import local_identity
+else:
+    import local_identity
 import sqlite3
 import socket
 import hashlib
@@ -62,6 +66,13 @@ def provision(index, env):
         phone VARCHAR(16) NOT NULL, birth_date DATE NOT NULL, property_id INT NOT NULL,
         location VARCHAR(180) NOT NULL, floors INT NOT NULL, resident_count INT NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
+    registry = PRIVATE / "directory.sqlite"
+    email = None
+    if registry.exists():
+        with sqlite3.connect(registry) as directory:
+            row = directory.execute("SELECT email FROM provisioning WHERE slot=?", (index,)).fetchone()
+            email = row[0] if row else None
+    local_identity.install(sql, name, email)
     grant_name = name.replace("_", r"\_")
     for table in ("payments", "accounting_events", "accounting_receipts", "accounting_reversals"):
         for op in ("UPDATE", "DELETE"):

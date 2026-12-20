@@ -53,7 +53,7 @@ def exercise():
         verified = post(18790,'workspaces/verify',dict(start,otp=otp))
         post(18790,'workspaces/verify',dict(start,otp=otp),400)
         assert verified['url']==DIRECTORY[:-1]+str(i)
-        credentials = dict(activation_code=verified['activation_code'],username='example',password='Local test password 42')
+        credentials = dict(activation_code=verified['activation_code'],username='example',phone=f'912345678{i}',password='Local test password 42')
         result = post(18790+i,'workspaces/signup',credentials,201)
         post(18790+i,'workspaces/signup',credentials,400)
         codes.add(result['id'])
@@ -143,8 +143,12 @@ def web_signup():
         return page(start+'?mode=verify', csrf=csrf(verify), verify='1', otp=re.search(r'verification: (\d{6})',message)[1])
     account = verify('web@example.test','admin')
     password = 'Test-only-pass-946!'
-    done = page(DIRECTORY[:-1]+'4/register', csrf=csrf(account), name='Local Owner', phone='9876543210',
+    def create_owner(slot,form,phone):
+        return page(DIRECTORY[:-1]+str(slot)+'/register', csrf=csrf(form), name='Local Owner', phone=phone,
         dob='1991-04-08',property='North Court',location='Delhi',floors='5',residents='20',password=password)
+    assert 'already registered' in create_owner(4,account,'+91 91234-56781')
+    assert local.sql('SELECT COUNT(*) FROM renter_dev_4.admin')=='0'
+    done = create_owner(4,account,'9876543210')
     code = re.search(r'id="code">([0-9]{6})<',done)[1]
     assert local.sql('SELECT resident_count FROM renter_dev_4.landlord_profiles')=='20'
     def login(email,role):
@@ -153,12 +157,21 @@ def web_signup():
         assert result.status_code==200 and result.url.endswith('/'+('admin' if role=='admin' else 'renter')+'/dashboard.php'), result.url
         return result.text
     assert 'Local Owner' in login('web@example.test','admin')
+    base = DIRECTORY[:-1]+'4/'
+    profile = page(base+'admin/profile.php')
+    assert all(v in profile for v in [code,'Local Owner','North Court','web@example.test','1991','Delhi','Copy code'])
     assert 'Welcome back' in page(start)
     assert 'name="landlord"' not in page(start+'?mode=resident')
     local.sql("""USE renter_dev_4; SET sql_mode='';
         INSERT INTO users (username,name,password,room_no,status,email,phone)
         VALUES ('sample','Local Resident','pending','402','active','resident@example.test','9876543211');
         INSERT INTO resident_enrollment(resident_id,initial_fingerprint) VALUES(LAST_INSERT_ID(),SHA2('pending',256));""")
+    def blocked(statement):
+        result = subprocess.run([local.MYSQL/'mysql.exe',*local.LOCAL],input=statement.encode(),capture_output=True)
+        assert result.returncode and b'30001' in result.stderr, result.stderr
+    for contact in ["email=' WEB@example.test '", "phone='09876543210'", "email='Owner1@example.test'", "phone='+91 91234 56782'"]:
+        blocked('UPDATE renter_dev_4.users SET '+contact)
+    local.sql("UPDATE renter_dev_4.users SET phone='+91 98765 43211'")
     details = verify('resident@example.test','resident')
     def join(value):
         return page(start+'?mode=details',csrf=csrf(details),join='1',name='Local Resident',room='402',
@@ -166,6 +179,17 @@ def web_signup():
     assert 'did not match' in join(local.sql('SELECT code FROM renter.landlord_codes LIMIT 1'))
     assert 'account is connected' in join(code)
     login('resident@example.test','resident')
+    resident_page = page(base+'renter/profile.php')
+    assert all(v in resident_page for v in [code,'Local Owner','North Court','resident@example.test'])
+    assert 'web@example.test' not in resident_page and '1991-04-08' not in resident_page
+    assert 'Copy code' not in page(base+'admin/profile.php')
+    duplicate = verify('resident@example.test','admin')
+    assert 'already registered' in create_owner(5,duplicate,'9999999999')
+    assert local.sql('SELECT COUNT(*) FROM renter_dev_5.admin')=='0'
+    assert local.sql('SELECT COUNT(*) FROM renter_dev_5.properties')=='0'
+    assert local.sql('SELECT COUNT(*) FROM renter_dev_5.landlord_codes')=='0'
+    print('Cross-role email, phone, workspace, update, rollback and retry checks passed.')
+    print('Admin and resident profile visibility passed.')
     print('Homepage signup through verification and Landlord ID passed.')
 
 

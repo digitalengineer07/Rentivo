@@ -36,6 +36,9 @@ if (!isset($current_page)) {
         <a href="dashboard.php" class="nav-item <?php echo $current_page == 'dashboard.php' ? 'active' : ''; ?>">
             <i class='bx bx-grid-alt'></i> Dashboard
         </a>
+        <a href="profile.php" class="nav-item <?= $current_page === 'profile.php' ? 'active' : '' ?>">
+            <i class='bx bx-user-circle'></i> Admin Profile
+        </a>
         <a href="bill-generator.php" class="nav-item <?php echo $current_page == 'bill-generator.php' ? 'active' : ''; ?>">
             <i class='bx bx-bolt-circle'></i> Bill Generator
         </a>

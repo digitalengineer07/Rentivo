@@ -14,10 +14,32 @@ try {
     foreach (['activation_code', 'username', 'password'] as $field) {
         if (!is_string($payload[$field] ?? null)) throw new InvalidArgumentException('Complete all signup fields.');
     }
+    $contact = null;
+    if (PHP_SAPI === 'cli-server' && getenv('RMS_LOCAL_PAYEE_FILE') && getenv('RMS_ENV') === 'development') {
+        require_once __DIR__.'/../../../../tools/local_accounts.php';
+        $phone = local_phone($payload['phone'] ?? '');
+        $registry = new PDO('sqlite:'.dirname(getenv('RMS_LOCAL_PAYEE_FILE')).'/directory.sqlite');
+        $query = $registry->prepare("SELECT email FROM provisioning WHERE 'dev-'||slot=? AND ready=1 AND activation=?");
+        $query->execute([getenv('RMS_WORKSPACE'),trim($payload['activation_code'])]);
+        $email = $query->fetchColumn();
+        $query->closeCursor();
+        if (!$email) throw new InvalidArgumentException('Verify your email first.');
+        $contact = [$email,$phone];
+    }
     $result = workspace_signup($conn, trim($payload['activation_code']), trim($payload['username']), $payload['password'],
         function (int $adminId, string $passwordHash, string $landlordId) use ($conn) {
             auth_audit($conn, 'LOGIN_SUCCESS', 'admin', $adminId);
             return ['id'=>$landlordId] + api_issue_session($conn, $adminId, 'admin', $passwordHash);
+        }, function (int $adminId) use ($conn,$contact) {
+            if ($contact) {
+                [$email,$phone] = $contact;
+                $stmt = $conn->prepare('INSERT INTO mobile_owner_contacts(admin_id,email,phone) VALUES(?,?,?)');
+                $stmt->bind_param('iss',$adminId,$email,$phone);
+                if (!$stmt->execute()) {
+                    if ($stmt->errno === 30001) throw new InvalidArgumentException('This email or phone number is already registered.');
+                    throw new RuntimeException('Unable to register account details.');
+                }
+            }
         });
     http_response_code(201);
     echo json_encode($result);

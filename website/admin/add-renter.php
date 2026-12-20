@@ -123,8 +123,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_POST = [];
 
                 } else {
+                    $error = match ($stmt->errno) {
+                        30001 => 'This email or phone number is already registered.',
+                        30002 => 'Enter a valid ten-digit mobile number.',
+                        default => 'Unable to create resident profile.'
+                    };
                     mysqli_rollback($conn);
-                    $error = "Error creating profile: " . mysqli_error($conn);
                 }
                 } catch (Throwable $failure) {
                     mysqli_rollback($conn);

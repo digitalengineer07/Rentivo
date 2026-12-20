@@ -144,13 +144,18 @@
             <div class="admin-profile-dropdown" onclick="document.getElementById('adminDropdownMenu').classList.toggle('show')">
                 <img src="../assets/img/admin-avatar.jpg" alt="Admin" class="avatar" onerror="this.src='https://ui-avatars.com/api/?name=Admin+User&background=624BFF&color=fff'">
                 <div class="admin-info hide-mobile">
-                    <h4>Admin User</h4>
+                    <h4><?php
+                    require_once __DIR__.'/../backend/includes/account_profiles.php';
+                    $headerProfile = admin_profile_data($conn,(int)($_SESSION['admin_id'] ?? 0));
+                    echo s($headerProfile['full_name'] ?? $_SESSION['admin'] ?? 'Administrator');
+                    ?></h4>
                     <p>Administrator</p>
                 </div>
                 <i class='bx bx-chevron-down' style="color: var(--text-gray);"></i>
                 
                 <div id="adminDropdownMenu" class="dropdown-menu-custom">
                     <a href="dashboard.php"><i class='bx bx-home'></i> Dashboard</a>
+                    <a href="profile.php"><i class='bx bx-user-circle'></i> Admin Profile</a>
                     <a href="about-dev.php"><i class='bx bx-info-circle'></i> About</a>
                     <div style="border-top: 1px solid #E2E8F0; margin: 4px 0;"></div>
                     <a href="logout.php" class="logout-link"><i class='bx bx-log-out'></i> Logout</a>

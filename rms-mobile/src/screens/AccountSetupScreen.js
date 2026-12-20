@@ -7,6 +7,7 @@ import { localVerification, verifyLandlord, activateResident, findWorkspace, nor
 export default function AccountSetupScreen({ route, navigation }) {
   const admin = route.params?.role === 'admin';
   const [landlordId, setLandlordId] = useState(route.params?.landlordId || '');
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [delivery, setDelivery] = useState('');
   const [challenge, setChallenge] = useState('');
@@ -65,7 +66,7 @@ export default function AccountSetupScreen({ route, navigation }) {
     setError('');
     try {
       if (admin) {
-        const result = await signupWorkspace({ activation_code: secret, username: username.trim(), password });
+        const result = await signupWorkspace({ activation_code: secret, ...(localVerification ? {phone} : {}), username: username.trim(), password });
         if (navigation.isFocused()) {
           Keyboard.dismiss();
           setCode('');
@@ -143,6 +144,8 @@ export default function AccountSetupScreen({ route, navigation }) {
       )}
       {!(admin && localVerification) && <AuthField label={admin ? 'Private activation code' : 'One-time invite code'} icon="key-outline"
         value={code} onChangeText={setCode} maxLength={48} secureTextEntry editable={!busy} />}
+      {admin && localVerification && <AuthField label="Mobile number" icon="call-outline" value={phone}
+        onChangeText={setPhone} keyboardType="phone-pad" editable={!busy} />}
       {admin && (
         <AuthField label="Username" icon="person-outline" value={username} onChangeText={setUsername}
           autoComplete="username" maxLength={50} editable={!busy} />
