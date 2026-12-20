@@ -56,7 +56,11 @@ if (!$data) {
 $name = isset($data['name']) ? trim(mysqli_real_escape_string($conn, $data['name'])) : null;
 $phone = isset($data['phone']) ? trim(mysqli_real_escape_string($conn, $data['phone'])) : null;
 $whatsapp = isset($data['whatsapp']) ? trim(mysqli_real_escape_string($conn, $data['whatsapp'])) : null;
-$email = isset($data['email']) ? trim(mysqli_real_escape_string($conn, $data['email'])) : null;
+$email = isset($data['email']) ? trim($data['email']) : null;
+if (PHP_SAPI==='cli-server' && getenv('RMS_LOCAL_PAYEE_FILE')) {
+    require_once __DIR__.'/../../../../tools/local_accounts.php';
+    $email = local_resident_login_email($user_id) ?? $email;
+}
 
 if (!$name) {
     echo json_encode(["status" => "error", "message" => "Name is required."]);

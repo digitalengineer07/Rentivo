@@ -29,12 +29,22 @@ if ($directory && $path === '/api/workspaces/verify.php') {
     try {
         $input = json_decode(file_get_contents('php://input',false,null,0,2048),true);
         $value = isset($input['email']) ? ['challenge'=>local_challenge($input['email'], $delivery), 'delivery'=>$delivery]
-            : local_verify($input['challenge'] ?? '', $input['otp'] ?? '');
+            : local_verify($input['challenge'] ?? '', $input['otp'] ?? '', ($input['role'] ?? '')==='resident');
+        if (isset($value['email'])) {
+            $grant = bin2hex(random_bytes(32));
+            local_routes()->prepare('INSERT INTO mobile_signup_grants VALUES(?,?,?)')->execute([hash('sha256',$grant),$value['email'],time()+900]);
+            $value = ['grant'=>$grant];
+        }
         echo json_encode($value);
     } catch (Throwable $error) {
         http_response_code(400);
         echo json_encode(['message'=>$error instanceof InvalidArgumentException ? $error->getMessage() : 'Verification unavailable.']);
     }
+    return true;
+}
+if (($directory && $path === '/api/workspaces/email-lookup.php') ||
+    (!$directory && $path === '/api/workspaces/mobile-signup.php')) {
+    require __DIR__.'/local_mobile_accounts.php';
     return true;
 }
 if ($directory && !in_array($path,['/api/workspaces/signup-directory.php','/api/workspaces/lookup.php'],true)

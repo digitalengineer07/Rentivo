@@ -3,7 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
 const configuredUrl = process.env.EXPO_PUBLIC_RMS_URL?.replace(/\/+$/, '');
-const directoryUrl = process.env.EXPO_PUBLIC_RMS_DIRECTORY_URL?.replace(/\/+$/, '');
+const directoryUrl = process.env.EXPO_PUBLIC_RMS_DIRECTORY_URL?.replace(/\/+$/, '') ||
+  (__DEV__ && !configuredUrl ? (Platform.OS === 'android' ? 'http://10.0.2.2:8790' : 'http://127.0.0.1:8790') : '');
 const developmentUrl = Platform.OS === 'android'
   ? 'http://10.0.2.2/renter-system/website'
   : 'http://127.0.0.1/renter-system/website';
@@ -11,7 +12,23 @@ export const localVerification = __DEV__ && /^http:\/\/(127\.0\.0\.1|10\.0\.2\.2
 
 export async function verifyLandlord(payload) {
   if (!localVerification) throw new Error('Local verification is unavailable.');
-  return (await axios.post(directoryUrl + '/api/workspaces/verify.php', payload, { timeout: 20000 })).data;
+  return (await axios.post(directoryUrl + '/api/workspaces/verify.php', payload, { timeout: 65000 })).data;
+}
+
+export async function localEmailSignIn(email, password, role) {
+  const { data } = await axios.post(directoryUrl + '/api/workspaces/email-lookup.php', { email, role });
+  if (!validBaseUrl(data?.url)) throw new Error('Workspace lookup is unavailable.');
+  const workspace = { url: deviceUrl(data.url) };
+  return { workspace, result: await loginWorkspace(workspace, { email, password, role }) };
+}
+
+export async function localMobileSignup(workspace, details) {
+  return postAccountSetup(workspace, 'mobile-signup.php', details);
+}
+
+export function localSignupWorkspace(url) {
+  if (!validBaseUrl(url)) throw new Error('Workspace setup is unavailable.');
+  return { url: deviceUrl(url) };
 }
 
 function deviceUrl(url) {

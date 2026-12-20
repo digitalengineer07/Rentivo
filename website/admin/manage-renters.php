@@ -370,9 +370,13 @@ $admin_user = htmlspecialchars($_SESSION['admin'], ENT_QUOTES, 'UTF-8');
                                     <i class='bx bx-user'></i>
                                 </a>
                                 <?php if ($u['status'] === 'active'): ?>
+                                <?php if ($u['billing_mode_source'] === 'self registration' && empty($u['rent_billing_mode'])): ?>
+                                <a href="resident-billing-setup.php?id=<?= (int)$u['id'] ?>" class="btn-outline">Set up billing</a>
+                                <?php else: ?>
                                 <a href="bill-generator.php?user_id=<?php echo $u['id']; ?>" style="height: 32px; padding: 0 8px; border-radius: 8px; background: rgba(98, 75, 255, 0.1); color: #624BFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; text-decoration: none; gap: 4px;" title="Generate Bill">
                                     <i class='bx bx-receipt'></i> Bill
                                 </a>
+                                <?php endif; ?>
                                 <button onclick="resetPassword(<?php echo $u['id']; ?>, <?php echo htmlspecialchars(json_encode($u['name']), ENT_QUOTES, 'UTF-8'); ?>)" style="width: 32px; height: 32px; border-radius: 8px; background: rgba(245, 158, 11, 0.1); color: #F59E0B; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px;" title="Change Password">
                                     <i class='bx bx-lock-alt'></i>
                                 </button>

@@ -39,6 +39,9 @@ if (!isset($current_page)) {
         <a href="profile.php" class="nav-item <?= $current_page === 'profile.php' ? 'active' : '' ?>">
             <i class='bx bx-user-circle'></i> Admin Profile
         </a>
+        <a href="resident-billing-setup.php" class="nav-item <?= $current_page === 'resident-billing-setup.php' ? 'active' : '' ?>">
+            <i class='bx bx-user-plus'></i> Billing Setup
+        </a>
         <a href="bill-generator.php" class="nav-item <?php echo $current_page == 'bill-generator.php' ? 'active' : ''; ?>">
             <i class='bx bx-bolt-circle'></i> Bill Generator
         </a>

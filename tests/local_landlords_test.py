@@ -28,7 +28,7 @@ def post(port, endpoint, payload, expected=200, token=None):
         headers['Authorization'] = 'Bearer '+token
     request = Request(f'http://127.0.0.1:{port}/api/{endpoint}.php',json.dumps(payload).encode(),headers)
     try:
-        response = urlopen(request, timeout=20)
+        response = urlopen(request, timeout=65)
     except HTTPError as error:
         response = error
     data = json.load(response)
@@ -201,6 +201,22 @@ def web_signup():
     assert 'Your account is connected' in login('independent@example.test','resident')
     login('web@example.test','admin')
     assert 'Billing setup pending' in page(base+'admin/manage-renters.php')
+    resident_id = local.sql("SELECT id FROM renter_dev_4.users WHERE email='independent@example.test'")
+    setup_url = base+'admin/resident-billing-setup.php?id='+resident_id
+    setup_page = page(setup_url)
+    assert 'Independent Resident' in setup_page and 'new resident' in setup_page
+    from datetime import date
+    setup = dict(csrf=csrf(setup_page),rent='10000.00',maintenance='1000.00',deposit='10000.00',
+                 joining=date.today().isoformat(),meter='500',received='20000.00',method='Cash',receipt='LOCAL-SETUP-1')
+    invalid = page(setup_url,**dict(setup,received='11000.00'))
+    assert 'Enter positive rent' in invalid
+    assert page(setup_url,**setup).find('Billing setup saved successfully')>=0
+    assert local.sql(f"SELECT CONCAT(fixed_rent,'|',fixed_maintenance,'|',security_deposit,'|',rent_billing_mode,'|',base_reading) FROM renter_dev_4.users WHERE id={resident_id}")=='10000.00|1000.00|10000.00|advance|500'
+    assert local.sql(f"SELECT SUM(paid_amount) FROM renter_dev_4.payments WHERE user_id={resident_id} AND bill_type='security_deposit'")=='10000.00'
+    assert local.sql(f"SELECT SUM(paid_amount) FROM renter_dev_4.payments WHERE user_id={resident_id} AND bill_type='rent'")=='10000.00'
+    assert 'already complete' in page(setup_url,**setup)
+    assert 'Independent Resident' not in page(base+'admin/resident-billing-setup.php')
+    print('Billing setup notification, advance allocation, validation and duplicate submission checks passed.')
     print('Independent resident registration, login and pending billing checks passed.')
     import sqlite3
     with sqlite3.connect(local.PRIVATE/'directory.sqlite') as registry:
@@ -221,6 +237,41 @@ def web_signup():
     print('Cross-role email, phone, workspace, update, rollback and retry checks passed.')
     print('Admin and resident profile visibility passed.')
     print('Homepage signup through verification and Landlord ID passed.')
+
+
+def mobile_signup():
+    for _ in range(100):
+        try:
+            urlopen(DIRECTORY,timeout=1).close()
+            break
+        except OSError:
+            time.sleep(.1)
+    def verify_mobile(email,role):
+        start = post(18790,'workspaces/verify',{'email':email})
+        message=(local.PRIVATE/'outbox'/(start['challenge']+'.txt')).read_text()
+        otp=re.search(r'verification: (\d{6})',message)[1]
+        return post(18790,'workspaces/verify',dict(challenge=start['challenge'],otp=otp,role=role))
+    password='Mobile-test-password-42!'
+    verified=verify_mobile('mobile-owner@example.test','admin')
+    port=int(verified['url'].rsplit(':',1)[1])
+    account=post(port,'workspaces/mobile-signup',dict(role='admin',activation_code=verified['activation_code'],
+        name='Mobile Owner',phone='9876543220',dob='1990-01-02',property='Mobile Court',
+        location='Delhi',floors='4',residents='12',password=password),201)
+    code=account['id']
+    assert post(18790,'workspaces/email-lookup',dict(role='admin',email='mobile-owner@example.test'))['url']==verified['url']
+    owner=post(port,'auth/login',dict(role='admin',email='mobile-owner@example.test',password=password))
+    assert owner['token']
+    r=verify_mobile('mobile-resident@example.test','resident')
+    payload=dict(role='resident',grant=r['grant'],landlord=code,name='Mobile Resident',
+                 phone='9876543221',room='303',password=password)
+    post(port,'workspaces/mobile-signup',payload,201)
+    post(port,'workspaces/mobile-signup',payload,400)
+    assert post(18790,'workspaces/email-lookup',dict(role='resident',email='mobile-resident@example.test'))['url']==verified['url']
+    resident=post(port,'auth/login',dict(role='resident',email='mobile-resident@example.test',password=password))
+    assert resident['token']
+    post(port,'resident/update_profile',dict(name='Mobile Resident',email='wrong@example.test',phone='9876543221'),token=resident['token'])
+    assert post(port,'auth/login',dict(role='resident',email='mobile-resident@example.test',password=password))['token']
+    print('Mobile email OTP signup, landlord and resident login, grant replay and verified email protection passed.')
 
 
 def main():
@@ -250,6 +301,7 @@ def main():
             try:
                 exercise()
                 web_signup()
+                mobile_signup()
                 smtp_signup()
             finally:
                 stop.set()

@@ -26,8 +26,11 @@ function allocate_bulk_payment($conn, $user_id, $amount, $payment_mode, $transac
     $received = accounting_paise($amount);
     if ($received <= 0 || !$sys_tx_id) throw new InvalidArgumentException('A positive amount and receipt reference are required.');
     return accounting_atomic($conn, function () use ($conn, $user_id, $received, $payment_mode, $transaction_id, $sys_tx_id, $target_month_str, $is_wallet_transfer) {
-        $user = mysqli_fetch_assoc(accounting_query($conn, "SELECT advance_payment FROM users WHERE id=$user_id FOR UPDATE"));
+        $user = mysqli_fetch_assoc(accounting_query($conn, "SELECT advance_payment,billing_mode_source,rent_billing_mode FROM users WHERE id=$user_id FOR UPDATE"));
         if (!$user) throw new RuntimeException('Resident not found.');
+        if ($user['billing_mode_source']==='self registration' && empty($user['rent_billing_mode'])) {
+            throw new InvalidArgumentException('Complete resident billing setup before recording payments.');
+        }
         if ($is_wallet_transfer) $payment_mode = 'Advance Wallet Auto-Deduction';
         if (!accounting_claim_receipt($conn, $user_id, $received, $payment_mode, $transaction_id, $sys_tx_id)) return false;
         if ($is_wallet_transfer) {

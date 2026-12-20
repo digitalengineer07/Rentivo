@@ -13,7 +13,9 @@ function local_routes(): PDO {
     $db->exec('CREATE TABLE IF NOT EXISTS tickets (
         digest TEXT PRIMARY KEY, target TEXT, path TEXT, email TEXT, expires INTEGER);
         CREATE TABLE IF NOT EXISTS resident_routes (
-        email TEXT PRIMARY KEY, workspace TEXT NOT NULL, resident INTEGER NOT NULL)');
+        email TEXT PRIMARY KEY, workspace TEXT NOT NULL, resident INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS mobile_signup_grants (
+        digest TEXT PRIMARY KEY, email TEXT NOT NULL, expires INTEGER NOT NULL)');
     return $db;
 }
 
@@ -30,9 +32,7 @@ function local_route(string $url, string $path, string $email): void {
     exit;
 }
 
-function local_email_login(): void {
-    $email = strtolower(trim($_POST['email'] ?? ''));
-    $admin = ($_POST['role'] ?? '') === 'admin';
+function local_email_workspace(string $email, bool $admin): string {
     if ($admin) {
         $q = workspace_registry()->prepare("SELECT d.workspace FROM provisioning p
             JOIN landlord_directory d ON d.workspace='dev-'||p.slot WHERE p.email=?");
@@ -47,7 +47,40 @@ function local_email_login(): void {
         workspace_admit_login('portal',hash('sha256','ip:'.auth_peer_ip()),hash('sha256','account:'.$email));
         throw new InvalidArgumentException('Check your email, password and account type.');
     }
-    local_route(workspace_directory_entry_url($entry),$admin ? '/admin/login.php' : '/login.php',$email);
+    return workspace_directory_entry_url($entry);
+}
+
+function local_email_login(): void {
+    $email = strtolower(trim($_POST['email'] ?? ''));
+    $admin = ($_POST['role'] ?? '') === 'admin';
+    local_route(local_email_workspace($email,$admin),$admin ? '/admin/login.php' : '/login.php',$email);
+}
+
+function local_resident_login_email(int $id): ?string {
+    $stmt = local_routes()->prepare('SELECT email FROM resident_routes WHERE workspace=? AND resident=?');
+    $stmt->execute([getenv('RMS_WORKSPACE'),$id]);
+    $email = $stmt->fetchColumn();
+    return $email === false ? null : $email;
+}
+
+function local_auth_username($conn, string $email, string $role): ?string {
+    if ($role === 'admin') {
+        $stmt = $conn->prepare('SELECT a.username FROM admin a
+            LEFT JOIN landlord_profiles p ON p.admin_id=a.id
+            LEFT JOIN mobile_owner_contacts m ON m.admin_id=a.id
+            WHERE BINARY LOWER(TRIM(p.email))=BINARY ? OR
+                (p.admin_id IS NULL AND BINARY LOWER(TRIM(m.email))=BINARY ?)');
+        $stmt->bind_param('ss',$email,$email);
+    } else {
+        $route = local_routes()->prepare('SELECT resident FROM resident_routes WHERE email=? AND workspace=?');
+        $route->execute([$email,getenv('RMS_WORKSPACE')]);
+        $id = (int)$route->fetchColumn();
+        $stmt = $conn->prepare('SELECT username FROM users WHERE id=? AND LOWER(TRIM(email))=?');
+        $stmt->bind_param('is',$id,$email);
+    }
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    return $row['username'] ?? null;
 }
 
 function local_accept_route(string $path): void {
@@ -113,7 +146,7 @@ function local_accept_route(string $path): void {
     define('LOCAL_EMAIL_LOGIN',true);
 }
 
-function local_join_resident($conn, PDO $db, string $email, string $workspace): void {
+function local_join_resident($conn, PDO $db, string $email, string $workspace, ?string $grant = null): int {
     $code = workspace_landlord_id($_POST['landlord']);
     $phone = local_phone($_POST['phone']);
     $name = trim($_POST['name']);
@@ -124,7 +157,12 @@ function local_join_resident($conn, PDO $db, string $email, string $workspace): 
     }
     $db->beginTransaction();
     try {
-        accounting_atomic($conn,function () use ($conn,$db,$workspace,$email,$code,$name,$room,$phone,$hash) {
+        if ($grant !== null) {
+            $consume = $db->prepare('DELETE FROM mobile_signup_grants WHERE digest=? AND email=? AND expires>?');
+            $consume->execute([hash('sha256',$grant),$email,time()]);
+            if ($consume->rowCount()!==1) throw new InvalidArgumentException('Verification expired. Request a new code.');
+        }
+        $id = accounting_atomic($conn,function () use ($conn,$db,$workspace,$email,$code,$name,$room,$phone,$hash) {
             $landlord = $conn->prepare('SELECT admin_id FROM landlord_codes WHERE BINARY code=? FOR UPDATE');
             $landlord->bind_param('s',$code);
             $landlord->execute();
@@ -165,8 +203,10 @@ function local_join_resident($conn, PDO $db, string $email, string $workspace): 
             }
             $db->prepare('INSERT INTO resident_routes VALUES(?,?,?)')->execute([$email,$workspace,$id]);
             auth_audit($conn,'EMAIL_ENROLLED','resident',$id);
+            return $id;
         });
         $db->commit();
+        return $id;
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
         throw $e;

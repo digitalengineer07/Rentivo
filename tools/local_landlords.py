@@ -166,9 +166,12 @@ def main(stop=None):
                 with db:
                     db.execute("UPDATE provisioning SET ready=2,activation=NULL WHERE email=?", (email,))
                 continue
+            if slot is not None and slot <= len(configs) and int(configs[slot-1]["RMS_WORKSPACE_ACTIVATION_EXPIRES_AT"]) <= time.time()+900:
+                slot = None
             if slot is None:
                 reserved = {r[0] for r in db.execute("SELECT slot FROM provisioning")}
-                slot = next(i for i in range(1,len(configs)+2) if i not in reserved and f"dev-{i}" not in taken)
+                slot = next(i for i in range(1,len(configs)+2) if i not in reserved and f"dev-{i}" not in taken and
+                            (i>len(configs) or int(configs[i-1]["RMS_WORKSPACE_ACTIVATION_EXPIRES_AT"])>time.time()+900))
             if slot > len(configs):
                 config = provision(slot,env)
                 start(slot,config)

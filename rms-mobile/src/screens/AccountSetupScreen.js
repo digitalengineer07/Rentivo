@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Keyboard, StyleSheet, Text } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { AuthButton, AuthField, AuthLayout, AuthNotice } from '../components/AuthLayout';
-import { localVerification, verifyLandlord, activateResident, findWorkspace, normalizeLandlordId, rememberLandlord, selectWorkspace, setSession, signupWorkspace, workspaceLookupEnabled } from '../api';
+import { localVerification, verifyLandlord, activateResident, findWorkspace, normalizeLandlordId, rememberLandlord, selectWorkspace, setSession, signupWorkspace, workspaceLookupEnabled, localMobileSignup, localSignupWorkspace } from '../api';
 
 export default function AccountSetupScreen({ route, navigation }) {
   const admin = route.params?.role === 'admin';
@@ -12,15 +12,20 @@ export default function AccountSetupScreen({ route, navigation }) {
   const [delivery, setDelivery] = useState('');
   const [challenge, setChallenge] = useState('');
   const [otp, setOtp] = useState('');
+  const [grant, setGrant] = useState('');
+  const [signupUrl, setSignupUrl] = useState('');
+  const [profile, setProfile] = useState({ name:'', dob:'', property:'', location:'', floors:'', residents:'', room:'' });
+  const field = key => value => setProfile(current => ({ ...current, [key]:value }));
   const verify = async () => {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError('');
     try {
-      const result = await verifyLandlord(challenge ? { challenge, otp } : { email });
+      const result = await verifyLandlord(challenge ? { challenge, otp, role:admin ? 'admin' : 'resident' } : { email });
       if (result.challenge) { setDelivery(result.delivery); setChallenge(result.challenge); }
-      else setCode(result.activation_code);
+      else if (admin) { setCode(result.activation_code); setSignupUrl(result.url); }
+      else setGrant(result.grant);
     } catch (failure) {
       setError(failure.response?.data?.message || failure.message);
     } finally {
@@ -41,6 +46,34 @@ export default function AccountSetupScreen({ route, navigation }) {
 
   const submit = async () => {
     if (inFlight.current) return;
+    if (localVerification) {
+      if (password.length<12 || password!==confirmation) {
+        setError('Use at least 12 characters and enter the same password twice.');
+        return;
+      }
+      setBusy(true);
+      setError('');
+      inFlight.current = true;
+      try {
+        const workspace = admin ? localSignupWorkspace(signupUrl) : await findWorkspace(landlordId);
+        const result = await localMobileSignup(workspace, {
+          role:admin ? 'admin' : 'resident', ...profile, phone, password,
+          ...(admin ? { activation_code:code } : { grant, landlord:normalizeLandlordId(landlordId) })
+        });
+        if (!navigation.isFocused()) return;
+        Keyboard.dismiss();
+        setPassword('');
+        setConfirmation('');
+        if (admin) setCreated(result);
+        else navigation.replace('LoginForm',{role:'resident',username:email,signupComplete:true});
+      } catch (failure) {
+        setError(failure.response?.data?.message || failure.message);
+      } finally {
+        inFlight.current = false;
+        setBusy(false);
+      }
+      return;
+    }
     let id;
     try {
       if (!admin) id = normalizeLandlordId(landlordId);
@@ -93,8 +126,8 @@ export default function AccountSetupScreen({ route, navigation }) {
     }
   };
 
-  if (admin && localVerification && !code && !created) {
-    return <AuthLayout admin title="Verify landlord account" onBack={() => navigation.goBack()}
+  if (localVerification && !(admin ? code : grant) && !created) {
+    return <AuthLayout admin={admin} title="Verify your email" onBack={() => navigation.goBack()}
       description={challenge ? (delivery === 'email' ? 'Check your email for the six-digit code.' : 'Read the six-digit code in your local MalikSync outbox.') : 'Enter your development email.'}>
       {challenge ? <AuthField label="Verification code" icon="key-outline" maxLength={6} value={otp} onChangeText={setOtp} />
         : <AuthField label="Email" icon="mail-outline" autoCapitalize="none" value={email} onChangeText={setEmail} />}
@@ -106,6 +139,10 @@ export default function AccountSetupScreen({ route, navigation }) {
 
   if (created) {
     const continueToDashboard = () => {
+      if (localVerification) {
+        navigation.replace('LoginForm',{role:'admin',username:email,signupComplete:true});
+        return;
+      }
       selectWorkspace(created.workspace);
       setSession(created);
       navigation.reset({ index: 1, routes: [{ name: 'Login' }, { name: 'AdminDashboard' }] });
@@ -126,9 +163,30 @@ export default function AccountSetupScreen({ route, navigation }) {
         <Text selectable style={styles.id}>{created.id}</Text>
         <AuthNotice error>{error}</AuthNotice>
         <AuthButton title={copied ? 'Copied' : 'Copy Landlord ID'} secondary onPress={copy} />
-        <AuthButton title="Continue to dashboard" onPress={continueToDashboard} />
+        <AuthButton title={localVerification ? 'Continue to sign in' : 'Continue to dashboard'} onPress={continueToDashboard} />
       </AuthLayout>
     );
+  }
+
+  if (localVerification) {
+    return <AuthLayout admin={admin} title={admin ? 'Create landlord account' : 'Create resident account'}
+      description="Complete your account details." onBack={() => navigation.goBack()}>
+      <AuthField label="Verified email" icon="mail-outline" value={email} editable={false} />
+      <AuthField label="Full name" icon="person-outline" value={profile.name} onChangeText={field('name')} />
+      <AuthField label="Phone number" icon="call-outline" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+      {admin ? <>
+        <AuthField label="Date of birth (YYYY-MM-DD)" icon="calendar-outline" value={profile.dob} onChangeText={field('dob')} />
+        <AuthField label="Property name" icon="business-outline" value={profile.property} onChangeText={field('property')} />
+        <AuthField label="Location" icon="location-outline" value={profile.location} onChangeText={field('location')} />
+        <AuthField label="Number of floors" icon="layers-outline" value={profile.floors} onChangeText={field('floors')} keyboardType="number-pad" />
+        <AuthField label="Total residents" icon="people-outline" value={profile.residents} onChangeText={field('residents')} keyboardType="number-pad" />
+      </> : <AuthField label="Flat number" icon="home-outline" value={profile.room} onChangeText={field('room')} keyboardType="number-pad" />}
+      <AuthField label="Password" icon="lock-closed-outline" value={password} onChangeText={setPassword} secureTextEntry />
+      <AuthField label="Confirm password" icon="lock-closed-outline" value={confirmation} onChangeText={setConfirmation} secureTextEntry />
+      {!admin && <AuthField label="Landlord code" icon="business-outline" value={landlordId} onChangeText={setLandlordId} maxLength={13} />}
+      <AuthNotice error>{error}</AuthNotice>
+      <AuthButton title="Create account" busy={busy} onPress={submit} />
+    </AuthLayout>;
   }
 
   return (

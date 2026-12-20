@@ -5,7 +5,8 @@ header('Cache-Control: no-store');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit; }
 $data = json_decode(file_get_contents('php://input', false, null, 0, 4097), true);
-$username = is_string($data['username'] ?? null) ? trim($data['username']) : '';
+$emailLogin = isset($data['email']) && PHP_SAPI==='cli-server' && getenv('RMS_LOCAL_PAYEE_FILE') && getenv('RMS_ENV')==='development';
+$username = $emailLogin ? strtolower(trim($data['email'])) : (is_string($data['username'] ?? null) ? trim($data['username']) : '');
 $password = is_string($data['password'] ?? null) ? $data['password'] : '';
 $role = $data['role'] ?? null;
 if ($username === '' || strlen($username) > 150 || $password === '' || strlen($password) > 1024 ||
@@ -15,8 +16,13 @@ if ($username === '' || strlen($username) > 150 || $password === '' || strlen($p
     exit;
 }
 try {
-    $result = auth_login_attempt($conn, $username, $role, function () use ($conn, $role, $username, $password) {
-        $account = auth_verify_account($conn, $username, $password, $role);
+    $result = auth_login_attempt($conn, $username, $role, function () use ($conn, $role, $username, $password,$emailLogin) {
+        $login = $username;
+        if ($emailLogin) {
+            require_once __DIR__.'/../../../../tools/local_accounts.php';
+            $login = local_auth_username($conn,$username,$role) ?? '';
+        }
+        $account = auth_verify_account($conn, $login, $password, $role);
         if (!$account) return null;
         $id = (int)$account['id'];
         if ($role === 'resident') accounting_query($conn, "UPDATE users SET last_login=NOW() WHERE id=$id");

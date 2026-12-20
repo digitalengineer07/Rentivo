@@ -115,13 +115,14 @@ function local_verify(string $id, string $code, bool $resident = false): array {
     if ($resident) return ['email'=>$email];
     $db = workspace_registry();
     $query = $db->prepare('SELECT ready,activation FROM provisioning WHERE challenge=? AND email=?');
-    for ($i=0;$i<120;$i++) {
+    set_time_limit(75);
+    for ($i=0;$i<450;$i++) {
         $query->execute([$id,$email]);
         $row = $query->fetch(PDO::FETCH_ASSOC);
         $query->closeCursor();
         if ($row && $row['ready']==1) return ['url'=>workspace_find_signup($row['activation']),'activation_code'=>$row['activation']];
-        if ($row && $row['ready']==2) throw new InvalidArgumentException('Account already registered. Sign in with your Landlord ID.');
+        if ($row && $row['ready']==2) throw new InvalidArgumentException('Account already registered. Sign in with your email and password.');
         usleep(100000);
     }
-    throw new RuntimeException('Workspace is still being prepared. Request a new code to resume.');
+    throw new InvalidArgumentException('Workspace is still being prepared. Request a new verification code to resume.');
 }

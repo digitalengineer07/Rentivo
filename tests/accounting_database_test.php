@@ -26,6 +26,24 @@ try {
     check('This period has been closed.',$e->getMessage(),'Period locked');
 }
 accounting_query($conn, 'INSERT INTO users(id) VALUES(1),(2),(3),(4)');
+accounting_query($conn,"INSERT INTO users(id,joining_date,billing_mode_source) VALUES(999,NULL,'self registration')");
+try {
+    allocate_bulk_payment($conn,999,'1.00','Cash','pending-setup','pending-setup');
+    throw new LogicException('Payment was accepted before billing setup');
+} catch (InvalidArgumentException $e) {
+    check('Complete resident billing setup before recording payments.',$e->getMessage(),'Pending setup payment guard');
+}
+check(0,(int)accounting_query($conn,"SELECT COUNT(*) FROM payments WHERE user_id=999")->fetch_row()[0],'Pending setup has no payment records');
+// The other fixtures have future joining dates for this completed month.
+accounting_query($conn,"UPDATE users SET joining_date='2026-02-01' WHERE id IN (1,2,3,4)");
+try {
+    billing_close_period($conn,'2026-01');
+    throw new LogicException('Closing was accepted with pending billing setup');
+} catch (InvalidArgumentException $e) {
+    check('Complete billing setup for resident 999 before closing the period.',$e->getMessage(),'Pending setup period close guard');
+}
+accounting_query($conn,"DELETE FROM users WHERE id=999");
+accounting_query($conn,"UPDATE users SET joining_date='2026-01-01' WHERE id IN (1,2,3,4)");
 accounting_onboarding($conn, 1, '20000', 'Cash', 'join1', 'join1');
 check('advance', mysqli_fetch_row(accounting_query($conn, 'SELECT rent_billing_mode FROM users WHERE id=1'))[0], 'Two months selects advance mode');
 check('Paid', mysqli_fetch_row(accounting_query($conn, 'SELECT status FROM rent WHERE user_id=1'))[0], 'Joining rent has a paid invoice');

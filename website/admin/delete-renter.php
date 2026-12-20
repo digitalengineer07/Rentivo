@@ -64,6 +64,15 @@ try {
     }
 
     mysqli_commit($conn);
+    if (PHP_SAPI==='cli-server' && getenv('RMS_LOCAL_PAYEE_FILE')) {
+        try {
+            require_once __DIR__.'/../../tools/local_accounts.php';
+            $routes = local_routes()->prepare('DELETE FROM resident_routes WHERE workspace=? AND resident=?');
+            $routes->execute([getenv('RMS_WORKSPACE'),$id]);
+        } catch (Throwable $error) {
+            error_log('Resident login directory cleanup requires retry for resident '.$id);
+        }
+    }
     try { SecureDocumentAccess::purgeDetached($conn,$id); }
     catch (Throwable $error) { error_log('Detached document cleanup requires a retry for resident '.$id); }
     echo json_encode(['success' => true]);

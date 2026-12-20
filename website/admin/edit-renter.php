@@ -22,6 +22,15 @@ $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
 mysqli_stmt_close($stmt);
 
 if (!$user) { header("Location: manage-renters.php"); exit; }
+$verifiedLoginEmail = null;
+if (PHP_SAPI==='cli-server' && getenv('RMS_LOCAL_PAYEE_FILE')) {
+    require_once __DIR__.'/../../tools/local_accounts.php';
+    $verifiedLoginEmail = local_resident_login_email($id);
+}
+if (($user['billing_mode_source'] ?? '') === 'self registration' && empty($user['rent_billing_mode']) && $user['status'] === 'active') {
+    header('Location: resident-billing-setup.php?id='.$id,true,303);
+    exit;
+}
 
 // Check if any bills exist to disable base_reading
 $bill_check = mysqli_query($conn, "SELECT id FROM electricity WHERE user_id = $id LIMIT 1");
@@ -36,6 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $phone = trim($_POST['phone'] ?? '');
         $whatsapp = trim($_POST['whatsapp'] ?? '');
         $email = trim($_POST['email'] ?? '');
+        $email = $verifiedLoginEmail ?? $email;
         $about = trim($_POST['about'] ?? '');
         $joining_date = $_POST['joining_date'] ?? null;
         try {
@@ -228,7 +238,7 @@ $admin_user = s($_SESSION['admin']);
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
                                 <div class="form-group" style="margin: 0; grid-column: 1 / -1;">
                                     <label style="font-size: 11px; font-weight: 700; color: var(--text-gray); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block;">Email Address</label>
-                                    <input type="email" name="email" value="<?php echo htmlspecialchars($user['email']); ?>" style="width: 100%; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--white); font-size: 14px; font-weight: 500; color: var(--text-dark); outline: none; transition: all 0.2s ease;" onfocus="this.style.borderColor='var(--primary-purple)'; this.style.boxShadow='0 0 0 3px rgba(98, 75, 255, 0.1)';" onblur="this.style.borderColor='#E2E8F0'; this.style.boxShadow='none';">
+                                    <input type="email" name="email" <?= $verifiedLoginEmail ? 'readonly' : '' ?> value="<?php echo htmlspecialchars($verifiedLoginEmail ?? $user['email']); ?>" style="width: 100%; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--white); font-size: 14px; font-weight: 500; color: var(--text-dark); outline: none; transition: all 0.2s ease;" onfocus="this.style.borderColor='var(--primary-purple)'; this.style.boxShadow='0 0 0 3px rgba(98, 75, 255, 0.1)';" onblur="this.style.borderColor='#E2E8F0'; this.style.boxShadow='none';">
                                 </div>
                                 <div class="form-group" style="margin: 0;">
                                     <label style="font-size: 11px; font-weight: 700; color: var(--text-gray); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block;">Phone Number</label>

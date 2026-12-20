@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthButton, AuthField, AuthLayout, AuthNotice } from '../components/AuthLayout';
-import { findWorkspace, loginWorkspace, rememberLandlord, rememberedLandlord, selectWorkspace, setSession, workspaceLookupEnabled } from '../api';
+import { findWorkspace, loginWorkspace, rememberLandlord, rememberedLandlord, selectWorkspace, setSession, workspaceLookupEnabled, localVerification, localEmailSignIn } from '../api';
 
 export default function LoginFormScreen({ route, navigation }) {
   const admin = route.params?.role === 'admin';
@@ -38,7 +38,7 @@ export default function LoginFormScreen({ route, navigation }) {
   const signIn = async () => {
     if (inFlight.current) return;
     if (!username.trim() || !password) {
-      setError('Enter your username and password.');
+      setError(localVerification ? 'Enter your email and password.' : 'Enter your username and password.');
       return;
     }
     inFlight.current = true;
@@ -46,7 +46,10 @@ export default function LoginFormScreen({ route, navigation }) {
     setError('');
     try {
       let workspace = null;
-      if (workspaceLookupEnabled) {
+      let result;
+      if (localVerification) {
+        ({workspace,result} = await localEmailSignIn(username.trim(),password,admin ? 'admin' : 'resident'));
+      } else if (workspaceLookupEnabled) {
         try {
           workspace = await findWorkspace(landlordId);
         } catch (failure) {
@@ -57,12 +60,12 @@ export default function LoginFormScreen({ route, navigation }) {
         }
       }
       if (!navigation.isFocused()) return;
-      const result = await loginWorkspace(workspace, { username: username.trim(), password, role: admin ? 'admin' : 'resident' });
+      if (!result) result = await loginWorkspace(workspace, { username: username.trim(), password, role: admin ? 'admin' : 'resident' });
       if (!navigation.isFocused()) return;
       if (result.status !== 'success' || !result.token) throw new Error(result.message || 'Unable to sign in.');
       selectWorkspace(workspace);
       setSession(result);
-      if (!admin && workspace) rememberLandlord(workspace.id);
+      if (!admin && workspace?.id) rememberLandlord(workspace.id);
       if (admin) navigation.replace('AdminDashboard');
       else navigation.replace('ResidentDashboard', { token: result.token });
     } catch (failure) {
@@ -81,13 +84,13 @@ export default function LoginFormScreen({ route, navigation }) {
       onBack={() => navigation.goBack()}
     >
       <AuthNotice>{!error && route.params?.signupComplete ? 'Your account is ready. Sign in with your new password.' : ''}</AuthNotice>
-      {workspaceLookupEnabled && (
+      {workspaceLookupEnabled && !localVerification && (
         <AuthField label="Landlord ID" icon="business-outline" placeholder="7K4M2Q"
           value={landlordId} onChangeText={value => { landlordEdited.current = true; setLandlordId(value.toUpperCase()); }} autoCapitalize="characters"
           maxLength={13} editable={!busy} returnKeyType="next" submitBehavior="submit"
           onSubmitEditing={() => usernameInput.current?.focus()} />
       )}
-      {!admin && workspaceLookupEnabled && landlordId !== '' && (
+      {!admin && workspaceLookupEnabled && !localVerification && landlordId !== '' && (
         <AuthButton title="Switch Landlord" secondary busy={busy} onPress={() => {
           landlordEdited.current = true;
           setLandlordId('');
@@ -96,8 +99,9 @@ export default function LoginFormScreen({ route, navigation }) {
           rememberLandlord(null);
         }} />
       )}
-      <AuthField label="Username" icon="person-outline" placeholder="Enter your username"
+      <AuthField label={localVerification ? 'Email address' : 'Username'} icon={localVerification ? 'mail-outline' : 'person-outline'} placeholder={localVerification ? 'Enter your email' : 'Enter your username'}
         value={username} onChangeText={setUsername} inputRef={usernameInput} autoComplete="username"
+        keyboardType={localVerification ? 'email-address' : 'default'} autoCapitalize="none"
         editable={!busy} returnKeyType="next" submitBehavior="submit"
         onSubmitEditing={() => passwordInput.current?.focus()} />
       <AuthField label="Password" icon="lock-closed-outline" placeholder="Enter your password"

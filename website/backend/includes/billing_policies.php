@@ -14,7 +14,7 @@ function billing_close_period($conn, string $month): void {
     $month = accounting_month($month);
     if ($month >= date('Y-m')) throw new InvalidArgumentException('Only completed months can be closed.');
     accounting_atomic($conn, function () use ($conn,$month) {
-        $users = accounting_query($conn,"SELECT id,joining_date,move_out_date FROM users ORDER BY id FOR UPDATE");
+        $users = accounting_query($conn,"SELECT id,joining_date,move_out_date,status,billing_mode_source,rent_billing_mode FROM users ORDER BY id FOR UPDATE");
         billing_require_open_period($conn,$month);
         if (accounting_query($conn,"SELECT id FROM payment_notifications WHERE status='Pending' LIMIT 1 FOR UPDATE")->num_rows) {
             throw new InvalidArgumentException('Resolve pending claims before closing.');
@@ -22,6 +22,9 @@ function billing_close_period($conn, string $month): void {
         $count = 0;
         foreach ($users as $user) {
             $id = (int)$user['id'];
+            if ($user['status']==='active' && $user['billing_mode_source']==='self registration' && empty($user['rent_billing_mode'])) {
+                throw new InvalidArgumentException("Complete billing setup for resident $id before closing the period.");
+            }
             $start = substr($user['joining_date'] ?? '',0,7);
             $end = min($month,substr($user['move_out_date'] ?: $month,0,7));
             if ($start && $start <= $end) {

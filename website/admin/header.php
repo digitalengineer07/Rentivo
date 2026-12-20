@@ -95,7 +95,9 @@
                 $pending_queries_q = mysqli_query($conn, "SELECT COUNT(id) as total FROM queries WHERE status = 'Pending'");
                 $pending_queries_count = mysqli_fetch_assoc($pending_queries_q)['total'] ?? 0;
                 
-                $total_notif_count = $pending_pay_count + $pending_queries_count;
+                $pending_setup_q = mysqli_query($conn, "SELECT COUNT(*) AS total FROM users WHERE status='active' AND billing_mode_source='self registration' AND rent_billing_mode IS NULL");
+                $pending_setup_count = $pending_setup_q ? (int)mysqli_fetch_assoc($pending_setup_q)['total'] : 0;
+                $total_notif_count = $pending_pay_count + $pending_queries_count + $pending_setup_count;
             ?>
             <div class="icon-btn notif-btn-wrapper" style="position: relative;" onclick="document.getElementById('notifDropdownMenu').classList.toggle('show')">
                 <i class='bx bx-bell'></i>
@@ -109,6 +111,13 @@
                         <?php if ($total_notif_count > 0): ?><span style="background: #EF4444; color: white; font-size: 10px; padding: 2px 6px; border-radius: 10px;"><?php echo $total_notif_count; ?> New</span><?php endif; ?>
                     </div>
                     <?php if ($total_notif_count > 0): ?>
+                        <?php if ($pending_setup_count > 0): ?>
+                        <a href="resident-billing-setup.php" style="display:flex;gap:12px;padding:16px;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.1);color:#F8FAFC">
+                            <i class="bx bx-user-plus" style="font-size:22px;color:#a78bfa"></i>
+                            <div><strong><?= $pending_setup_count ?> new resident<?= $pending_setup_count === 1 ? '' : 's' ?></strong>
+                            <p style="margin:5px 0 0;color:#94A3B8;font-size:12px">Complete tenancy and billing setup.</p></div>
+                        </a>
+                        <?php endif; ?>
                         <?php if ($pending_pay_count > 0): ?>
                         <a href="payment-verifications.php" style="display: flex; align-items: flex-start; gap: 12px; padding: 16px; border-bottom: 1px solid rgba(255,255,255,0.05); text-decoration: none; transition: background 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
                             <div style="background: rgba(245, 158, 11, 0.15); color: #F59E0B; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 18px;"><i class='bx bx-check-shield'></i></div>
