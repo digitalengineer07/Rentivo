@@ -1,6 +1,17 @@
 <?php
 // index.php - Landing page with Admin / Resident selection
 $portal = defined('LOCAL_ACCOUNT_PORTAL');
+$signupUrl = PHP_SAPI === 'cli-server' && getenv('RMS_ENV') === 'development'
+    ? getenv('RMS_WORKSPACE_DIRECTORY_URL') : '';
+if (!$signupUrl && !$portal && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
+    && in_array($_SERVER['SERVER_NAME'] ?? '', ['localhost', '127.0.0.1'], true)
+    && is_file(__DIR__.'/../tools/local_landlords.py')) {
+    $signupUrl = 'http://127.0.0.1:8790';
+}
+if (!$portal && $signupUrl && !isset($_GET['legacy'])) {
+    header('Location: '.$signupUrl.'/sign-in.php');
+    exit;
+}
 if (!$portal) {
 require_once "db.php";
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
@@ -15,13 +26,6 @@ if (isset($_SESSION['user_id'])) {
     exit;
 }
 getCsrfToken();
-}
-$signupUrl = PHP_SAPI === 'cli-server' && getenv('RMS_ENV') === 'development'
-    ? getenv('RMS_WORKSPACE_DIRECTORY_URL') : '';
-if (!$signupUrl && !$portal && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
-    && in_array($_SERVER['SERVER_NAME'] ?? '', ['localhost', '127.0.0.1'], true)
-    && is_file(__DIR__.'/../tools/local_landlords.py')) {
-    $signupUrl = 'http://127.0.0.1:8790';
 }
 ?>
 <!DOCTYPE html>

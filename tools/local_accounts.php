@@ -1,0 +1,180 @@
+<?php
+if (PHP_SAPI !== 'cli-server' || getenv('RMS_ENV') !== 'development') {
+    http_response_code(403);
+    exit;
+}
+require_once __DIR__.'/../website/backend/includes/workspace_signup.php';
+
+// Local servers have separate session stores. A one-use ticket carries only routing
+// metadata. Passwords go straight through the browser's same-host POST redirect.
+function local_routes(): PDO {
+    $base = dirname(getenv('RMS_LOCAL_OUTBOX') ?: getenv('RMS_LOCAL_PAYEE_FILE'));
+    $db = new PDO('sqlite:'.$base.'/routes.sqlite',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+    $db->exec('CREATE TABLE IF NOT EXISTS tickets (
+        digest TEXT PRIMARY KEY, target TEXT, path TEXT, email TEXT, expires INTEGER);
+        CREATE TABLE IF NOT EXISTS resident_routes (
+        email TEXT PRIMARY KEY, workspace TEXT NOT NULL, resident INTEGER NOT NULL)');
+    return $db;
+}
+
+function local_route(string $url, string $path, string $email): void {
+    if (!preg_match('~^http://127\.0\.0\.1:[0-9]+$~D',$url)) throw new RuntimeException('Invalid workspace');
+    $ticket = bin2hex(random_bytes(32));
+    $db = local_routes();
+    $db->prepare('DELETE FROM tickets WHERE expires<=?')->execute([time()]);
+    $db->prepare('INSERT INTO tickets VALUES(?,?,?,?,?)')->execute([
+        hash('sha256',$ticket.$_POST['csrf']),$url,$path,$email,time()+60
+    ]);
+    setcookie('MalikRoute',$ticket,['path'=>'/','httponly'=>true,'samesite'=>'Strict','expires'=>time()+60]);
+    header('Location: '.$url.$path,true,307);
+    exit;
+}
+
+function local_email_login(): void {
+    $email = strtolower(trim($_POST['email'] ?? ''));
+    $admin = ($_POST['role'] ?? '') === 'admin';
+    if ($admin) {
+        $q = workspace_registry()->prepare("SELECT d.workspace FROM provisioning p
+            JOIN landlord_directory d ON d.workspace='dev-'||p.slot WHERE p.email=?");
+    } else {
+        $q = local_routes()->prepare('SELECT workspace FROM resident_routes WHERE email=?');
+    }
+    $q->execute([$email]);
+    $slug = $q->fetchColumn();
+    $q->closeCursor();
+    $entry = workspace_directory_file('RMS_DIRECTORY_SIGNUP_FILE')[$slug] ?? null;
+    if (!$entry || !filter_var($email,FILTER_VALIDATE_EMAIL)) {
+        workspace_admit_login('portal',hash('sha256','ip:'.auth_peer_ip()),hash('sha256','account:'.$email));
+        throw new InvalidArgumentException('Check your email, password and account type.');
+    }
+    local_route(workspace_directory_entry_url($entry),$admin ? '/admin/login.php' : '/login.php',$email);
+}
+
+function local_accept_route(string $path): void {
+    $db = local_routes();
+    $digest = hash('sha256',($_COOKIE['MalikRoute'] ?? '').($_POST['csrf'] ?? ''));
+    $q = $db->prepare('DELETE FROM tickets WHERE digest=? AND target=? AND path=? AND expires>? RETURNING email');
+    $q->execute([$digest,getenv('RMS_APP_URL'),$path,time()]);
+    $email = $q->fetchColumn();
+    $q->closeCursor();
+    if (!$email) { http_response_code(403); exit; }
+    if ($path === '/register') {
+        session_start(['cookie_httponly'=>true,'cookie_samesite'=>'Strict','use_strict_mode'=>true]);
+        session_regenerate_id(true);
+        $_SESSION['owner_email'] = $email;
+        $_SESSION['owner_expiry'] = time()+900;
+        $_SESSION['activation'] = getenv('RMS_LOCAL_ACTIVATION');
+        header('Location: /register',true,303);
+        exit;
+    }
+    global $conn;
+    require_once __DIR__.'/../website/db.php';
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+    $workspace = getenv('RMS_WORKSPACE');
+    if ($path === '/join') {
+        try {
+            local_join_resident($conn,$db,$email,$workspace);
+            $result = 'joined';
+        } catch (Throwable $e) {
+            error_log('Resident enrollment failed: '.get_class($e).' '.$e->getCode());
+            $result = 'unmatched';
+        }
+        header('Location: '.getenv('RMS_WORKSPACE_DIRECTORY_URL').'/sign-in.php?mode='.$result,true,303);
+        exit;
+    }
+    if ($path === '/admin/login.php') {
+        $stmt = $conn->prepare('SELECT a.username FROM admin a JOIN landlord_codes l ON l.admin_id=a.id
+            LEFT JOIN landlord_profiles p ON p.admin_id=a.id WHERE p.email=? OR
+            (p.admin_id IS NULL AND a.id=(SELECT MIN(admin_id) FROM landlord_codes)) ORDER BY a.id LIMIT 1');
+        $stmt->bind_param('s',$email);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+    } else {
+        $q = $db->prepare('SELECT resident FROM resident_routes WHERE email=? AND workspace=?');
+        $q->execute([$email,$workspace]);
+        $id = (int)$q->fetchColumn();
+        $stmt = $conn->prepare('SELECT username FROM users WHERE id=? AND LOWER(TRIM(email))=?');
+        $stmt->bind_param('is',$id,$email);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+    }
+    if (!$row) { http_response_code(403); exit; }
+    if (session_status() !== PHP_SESSION_ACTIVE) session_start();
+    // Switching accounts must not inherit the previous dashboard session.
+    $_SESSION = [];
+    session_regenerate_id(true);
+    $_POST['username'] = $row['username'];
+    $_POST['csrf'] = getCsrfToken();
+    define('LOCAL_EMAIL_LOGIN',true);
+}
+
+function local_join_resident($conn, PDO $db, string $email, string $workspace): void {
+    $code = workspace_landlord_id($_POST['landlord']);
+    $phone = local_phone($_POST['phone']);
+    $name = trim($_POST['name']);
+    $room = trim($_POST['room']);
+    $hash = auth_new_password($_POST['password']);
+    $db->beginTransaction();
+    try {
+        accounting_atomic($conn,function () use ($conn,$db,$workspace,$email,$code,$name,$room,$phone,$hash) {
+            $stmt = $conn->prepare("SELECT u.id,u.phone FROM users u JOIN resident_enrollment e ON e.resident_id=u.id
+                WHERE LOWER(TRIM(u.email))=? AND u.room_no=? AND TRIM(u.name)=? AND u.status='active'
+                AND e.claimed_at IS NULL AND BINARY e.initial_fingerprint=BINARY SHA2(u.password,256)
+                AND (e.issued_by IS NULL OR e.expires_at>NOW())
+                AND EXISTS (SELECT 1 FROM landlord_codes WHERE BINARY code=?) FOR UPDATE");
+            $stmt->bind_param('ssss',$email,$room,$name,$code);
+            $stmt->execute();
+            $rows = $stmt->get_result();
+            if ($rows->num_rows !== 1 || local_phone(($row=$rows->fetch_assoc())['phone']) !== $phone) {
+                throw new InvalidArgumentException('No matching enrollment');
+            }
+            $id = (int)$row['id'];
+            $db->prepare('INSERT INTO resident_routes VALUES(?,?,?)')->execute([$email,$workspace,$id]);
+            $conn->query("UPDATE resident_enrollment SET claimed_at=NOW(),invite_hash=NULL WHERE resident_id=$id");
+            $stmt = $conn->prepare('UPDATE users SET password=?,must_change_password=0 WHERE id=?');
+            $stmt->bind_param('si',$hash,$id);
+            $stmt->execute();
+            auth_audit($conn,'EMAIL_ENROLLED','resident',$id);
+        });
+        $db->commit();
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
+    }
+}
+
+function local_phone(string $value): string {
+    $phone = preg_replace('/[\s()-]/','',trim($value));
+    if (!preg_match('/^(?:\+?91)?([0-9]{10})$/D',$phone,$m)) throw new InvalidArgumentException('Enter a ten-digit phone number.');
+    return $m[1];
+}
+
+function local_owner_signup($conn): array {
+    $email = $_SESSION['owner_email'] ?? '';
+    $name = trim($_POST['name'] ?? '');
+    $phone = local_phone($_POST['phone'] ?? '');
+    $dob = $_POST['dob'] ?? '';
+    $property = trim($_POST['property'] ?? '');
+    $location = trim($_POST['location'] ?? '');
+    $floors = filter_var($_POST['floors'] ?? '',FILTER_VALIDATE_INT);
+    $count = filter_var($_POST['residents'] ?? '',FILTER_VALIDATE_INT);
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d',$dob);
+    if (!filter_var($email,FILTER_VALIDATE_EMAIL) || ($_SESSION['owner_expiry'] ?? 0)<time()
+        || !$date || $date->format('Y-m-d')!==$dob || $dob>=date('Y-m-d') || $dob<'1900-01-01'
+        || !$name || !$property || !$location || strlen($name)>100 || strlen($property)>100 || strlen($location)>180
+        || !$floors || $floors<1 || $floors>999 || $count===false || $count<0 || $count>1000000) {
+        throw new InvalidArgumentException('Check your profile and property details. If verification expired, verify your email again.');
+    }
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+    return workspace_signup($conn,$_SESSION['activation'] ?? '', 'owner_'.bin2hex(random_bytes(8)),$_POST['password'],
+        function ($admin,$hash,$code) use ($conn,$email,$name,$phone,$dob,$property,$location,$floors,$count) {
+            $stmt = $conn->prepare('INSERT INTO properties(name) VALUES(?)');
+            $stmt->bind_param('s',$property);
+            $stmt->execute();
+            $id = $conn->insert_id;
+            $stmt = $conn->prepare('INSERT INTO landlord_profiles(admin_id,email,full_name,phone,birth_date,property_id,location,floors,resident_count) VALUES(?,?,?,?,?,?,?,?,?)');
+            $stmt->bind_param('issssisii',$admin,$email,$name,$phone,$dob,$id,$location,$floors,$count);
+            $stmt->execute();
+            return ['id'=>$code];
+        });
+}

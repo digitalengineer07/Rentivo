@@ -41,7 +41,7 @@ function validBaseUrl(url) {
 export function normalizeLandlordId(input) {
   const id = input.trim().toUpperCase();
   const short = /^[2-9A-HJ-NP-Z]{6}$/.test(id) && /[A-Z]/.test(id) && /[2-9]/.test(id);
-  if (!short && !/^LL-[2-9A-HJ-NP-Z]{10}$/.test(id)) throw new Error('Enter a valid Landlord ID.');
+  if (!short && !/^[0-9]{6}$/.test(id) && !/^LL-[2-9A-HJ-NP-Z]{10}$/.test(id)) throw new Error('Enter a valid Landlord ID.');
   return id;
 }
 

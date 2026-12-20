@@ -46,5 +46,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Sign-in is temporarily unavailable.';
     }
 }
+if (defined('LOCAL_EMAIL_LOGIN')) {
+    header('Location: '.getenv('RMS_WORKSPACE_DIRECTORY_URL').'/sign-in.php?mode=failed',true,303);
+    exit;
+}
 $isAdminLogin = true;
 require __DIR__ . "/../backend/includes/login_page.php";

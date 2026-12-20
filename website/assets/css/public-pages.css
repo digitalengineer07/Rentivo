@@ -24,3 +24,10 @@
 }
 @media(max-width:370px) {.access-link span {display:none}}
 .setup .resend {display:block;margin:16px auto 0;background:none;border:0;color:white;font:inherit;text-decoration:underline;cursor:pointer}
+
+.access-main .entry-card:has(.profile-fields) {width:min(100%,720px)}
+.profile-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.profile-fields label {display:block;min-width:0}
+.profile-fields input {display:block;width:100%;min-width:0;margin-top:6px;padding:13px;border-radius:12px;border:0;color:#211951;font:500 16px var(--sans)}
+.profile-fields input[readonly] {background:#e9e5ff}
+@media(max-width:620px) {.profile-fields {grid-template-columns:1fr}}

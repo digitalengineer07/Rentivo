@@ -47,6 +47,13 @@ if ($directory && !in_array($path,['/api/workspaces/signup-directory.php','/api/
     require __DIR__.'/local_signup.php';
     return true;
 }
+if (!$directory && in_array($path, ['/login.php','/admin/login.php','/join','/register'], true) && isset($_POST['portal']) && ($path !== '/register' || isset($_POST['verify']))) {
+    require_once __DIR__.'/local_accounts.php';
+    local_accept_route($path);
+    chdir(dirname(__DIR__.'/../website'.$path));
+    require __DIR__.'/../website'.$path;
+    return true;
+}
 if (!$directory && $path === '/register') {
     require __DIR__.'/local_signup.php';
     return true;

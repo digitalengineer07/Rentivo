@@ -120,26 +120,52 @@ def smtp_signup():
 
 
 def web_signup():
-    browser = build_opener(HTTPCookieProcessor())
+    import requests
+    browser = requests.Session()
+    browser.trust_env = False
+    start = DIRECTORY+'/sign-in.php'
     def page(url, **fields):
-        data = urlencode(fields).encode() if fields else None
-        return browser.open(Request(url, data, {'Origin': DIRECTORY}), timeout=20).read().decode()
-    def field(html, name):
-        return re.search(f'name="{name}" value="([^"]+)"', html)[1]
+        if fields:
+            response = browser.post(url,data=dict(fields,portal='1'),timeout=20)
+        else:
+            response = browser.get(url,timeout=20)
+        response.raise_for_status()
+        return response.text
+    def csrf(html):
+        return re.search('name="csrf" value="([^"]+)"',html)[1]
     home = page(DIRECTORY+'/index.php')
-    assert 'href="sign-in.php"' in home and '<form' not in home and 'Create Account' not in home
-    assert 'Create Account' in page(DIRECTORY+'/sign-in.php')
-    assert 'name="join"' in page(DIRECTORY+'/sign-in.php?mode=resident')
-    start = DIRECTORY+'/sign-in.php?mode=create'
-    verify = page(start, csrf=field(page(start),'csrf'), email='web@example.test', create='1')
-    assert 'name="otp"' in verify
-    message = next(p.read_text() for p in (local.PRIVATE/'outbox').glob('*.txt') if 'web@example.test' in p.read_text())
-    handoff = page(DIRECTORY+'/sign-in.php?mode=verify', csrf=field(verify,'csrf'), verify='1', otp=re.search(r'verification: (\d{6})',message)[1])
-    target = DIRECTORY[:-1]+'4/register'
-    assert target in handoff
-    account = page(target, activation=field(handoff,'activation'), handoff='1')
-    done = page(target, csrf=field(account,'csrf'), username='webowner', password='Test-only-pass-946!')
-    assert re.search(r'id="code">[A-Za-z0-9]{6}<', done)
+    assert 'href="sign-in.php"' in home and '<form' not in home
+    assert 'name="landlord"' not in page(start)
+    def verify(email,role):
+        verify = page(start, csrf=csrf(page(start)), email=email, create='1',role=role)
+        assert 'name="otp"' in verify
+        message = next(p.read_text() for p in (local.PRIVATE/'outbox').glob('*.txt') if email in p.read_text())
+        return page(start+'?mode=verify', csrf=csrf(verify), verify='1', otp=re.search(r'verification: (\d{6})',message)[1])
+    account = verify('web@example.test','admin')
+    password = 'Test-only-pass-946!'
+    done = page(DIRECTORY[:-1]+'4/register', csrf=csrf(account), name='Local Owner', phone='9876543210',
+        dob='1991-04-08',property='North Court',location='Delhi',floors='5',residents='20',password=password)
+    code = re.search(r'id="code">([0-9]{6})<',done)[1]
+    assert local.sql('SELECT resident_count FROM renter_dev_4.landlord_profiles')=='20'
+    def login(email,role):
+        result = browser.post(start,data=dict(portal='1',csrf=csrf(page(start)),login='1',email=email,
+            role=role,password=password),timeout=20)
+        assert result.status_code==200 and result.url.endswith('/'+('admin' if role=='admin' else 'renter')+'/dashboard.php'), result.url
+        return result.text
+    assert 'Local Owner' in login('web@example.test','admin')
+    assert 'Welcome back' in page(start)
+    assert 'name="landlord"' not in page(start+'?mode=resident')
+    local.sql("""USE renter_dev_4; SET sql_mode='';
+        INSERT INTO users (username,name,password,room_no,status,email,phone)
+        VALUES ('sample','Local Resident','pending','402','active','resident@example.test','9876543211');
+        INSERT INTO resident_enrollment(resident_id,initial_fingerprint) VALUES(LAST_INSERT_ID(),SHA2('pending',256));""")
+    details = verify('resident@example.test','resident')
+    def join(value):
+        return page(start+'?mode=details',csrf=csrf(details),join='1',name='Local Resident',room='402',
+            phone='9876543211',password=password,landlord=value)
+    assert 'did not match' in join(local.sql('SELECT code FROM renter.landlord_codes LIMIT 1'))
+    assert 'account is connected' in join(code)
+    login('resident@example.test','resident')
     print('Homepage signup through verification and Landlord ID passed.')
 
 

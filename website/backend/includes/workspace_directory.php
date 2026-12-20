@@ -4,7 +4,7 @@ function workspace_landlord_id(string $input): string {
     $id = strtoupper(trim($input));
     $short = preg_match('/^[2-9A-HJ-NP-Z]{6}$/D', $id)
         && preg_match('/[A-Z]/', $id) && preg_match('/[2-9]/', $id);
-    if (!$short && !preg_match('/^LL-[2-9A-HJ-NP-Z]{10}$/D', $id)) {
+    if (!$short && !preg_match('/^[0-9]{6}$/D', $id) && !preg_match('/^LL-[2-9A-HJ-NP-Z]{10}$/D', $id)) {
         throw new InvalidArgumentException('Enter a valid Landlord ID.');
     }
     return $id;
@@ -172,7 +172,8 @@ function workspace_assign_directory_id(PDO $registry, string $workspace): string
         $assigned = $find->fetchColumn();
         $find->closeCursor();
         if ($assigned !== false) return $assigned;
-        $id = workspace_generate_landlord_id();
+        $id = PHP_SAPI === 'cli-server' && getenv('RMS_LOCAL_OUTBOX') && getenv('RMS_ENV') === 'development'
+            ? (string)random_int(100000, 999999) : workspace_generate_landlord_id();
         if (!array_key_exists($id, $legacy)) {
             $insert->execute([$workspace, $id]);
             if ($insert->rowCount() === 1) return $id;

@@ -30,6 +30,15 @@ $elec_records = mysqli_query($conn, "SELECT e.*, u.name as renter_name FROM elec
 
 $admin_user = htmlspecialchars($_SESSION['admin'], ENT_QUOTES, 'UTF-8');
 
+$owner_code = '';
+if (PHP_SAPI === 'cli-server' && getenv('RMS_LOCAL_PAYEE_FILE')) {
+    $owner_id = (int)$_SESSION['admin_id'];
+    $owner = $conn->query("SELECT l.code,p.full_name FROM landlord_codes l
+        LEFT JOIN landlord_profiles p ON l.admin_id=p.admin_id WHERE l.admin_id=$owner_id")->fetch_assoc();
+    if (!empty($owner['full_name'])) $admin_user = s($owner['full_name']);
+    $owner_code = $owner['code'] ?? '';
+}
+
 /* Login Tracking Statistics */
 $today_logins = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as count FROM login_logs WHERE DATE(login_time) = CURDATE() AND user_type='renter'"))['count'];
 $month_logins = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as count FROM login_logs WHERE MONTH(login_time) = MONTH(CURDATE()) AND YEAR(login_time) = YEAR(CURDATE()) AND user_type='renter'"))['count'];
@@ -169,7 +178,7 @@ $recent_transactions = mysqli_query($conn, $unified_tx_sql);
     <div class="welcome-header animate-up">
         <div class="welcome-text">
             <h1>Dashboard</h1>
-            <p>Welcome back, <?php echo $admin_user; ?>! Here's what's happening today.</p>
+            <p>Welcome back, <?php echo $admin_user; ?>! <?= $owner_code ? 'Landlord code <strong>'.s($owner_code).'</strong>' : "Here's what's happening today." ?></p>
         </div>
         <a href="../onboarding-guide.php" target="_blank" class="btn-outline print-btn">
             <i class='bx bx-printer'></i> Print Resident Guide

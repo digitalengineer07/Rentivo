@@ -57,6 +57,11 @@ def provision(index, env):
     user = cfg["user"]
     if not re.fullmatch(r"maliksync_[a-f0-9]{12}", user):
         raise ValueError("Invalid development user")
+    sql(f"""CREATE TABLE IF NOT EXISTS {name}.landlord_profiles (
+        admin_id INT PRIMARY KEY, email VARCHAR(254) NOT NULL UNIQUE, full_name VARCHAR(100) NOT NULL,
+        phone VARCHAR(16) NOT NULL, birth_date DATE NOT NULL, property_id INT NOT NULL,
+        location VARCHAR(180) NOT NULL, floors INT NOT NULL, resident_count INT NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
     grant_name = name.replace("_", r"\_")
     for table in ("payments", "accounting_events", "accounting_receipts", "accounting_reversals"):
         for op in ("UPDATE", "DELETE"):

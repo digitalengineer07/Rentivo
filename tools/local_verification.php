@@ -71,8 +71,8 @@ function local_challenge(string $email, &$delivery = null): string {
     return $id;
 }
 
-function local_verify(string $id, string $code): array {
-    $email = workspace_registry_write(function ($db) use ($id,$code) {
+function local_verify(string $id, string $code, bool $resident = false): array {
+    $email = workspace_registry_write(function ($db) use ($id,$code,$resident) {
         $stmt = $db->prepare('SELECT * FROM verification WHERE id=? AND attempts<5 AND issued>?');
         $stmt->execute([$id,time()-600]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -82,6 +82,7 @@ function local_verify(string $id, string $code): array {
             return null;
         }
         $db->prepare('UPDATE verification SET attempts=5,digest=? WHERE id=?')->execute(['',$id]);
+        if ($resident) return $row['email'];
         $db->prepare("INSERT INTO provisioning(email,challenge,verified) VALUES(?,?,?)
             ON CONFLICT(email) DO UPDATE SET challenge=excluded.challenge,verified=excluded.verified,ready=0")
             ->execute([$row['email'],$id,time()]);
@@ -90,6 +91,7 @@ function local_verify(string $id, string $code): array {
     if (!$email) throw new InvalidArgumentException('Invalid or expired code. Request a new code after five attempts.');
     $file = getenv('RMS_LOCAL_OUTBOX').DIRECTORY_SEPARATOR.$id.'.txt';
     if (is_file($file)) unlink($file);
+    if ($resident) return ['email'=>$email];
     $db = workspace_registry();
     $query = $db->prepare('SELECT ready,activation FROM provisioning WHERE challenge=? AND email=?');
     for ($i=0;$i<120;$i++) {
