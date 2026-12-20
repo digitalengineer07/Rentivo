@@ -13,7 +13,7 @@ require_once "fetch_notifications.php";
 if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
 
 /* Fetch profile */
-$stmt = mysqli_prepare($conn, "SELECT username, name, phone, whatsapp, room_no, profile_pic, must_change_password, pending_adjustment, advance_payment, security_deposit, advance_updated_at, fixed_rent, fixed_maintenance, rent_maint_updated_at, block, floor, parking, joining_date FROM users WHERE id = ?");
+$stmt = mysqli_prepare($conn, "SELECT username, name, phone, whatsapp, room_no, profile_pic, must_change_password, pending_adjustment, advance_payment, security_deposit, advance_updated_at, fixed_rent, fixed_maintenance, rent_maint_updated_at, block, floor, parking, joining_date, rent_billing_mode, billing_mode_source FROM users WHERE id = ?");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $res = mysqli_stmt_get_result($stmt);
@@ -619,6 +619,11 @@ $show_banner = ($is_late && !empty($overdue_list));
 
     <!-- Main Content -->
     <main class="main-content">
+        <?php if ($user['billing_mode_source'] === 'self registration' && empty($user['rent_billing_mode'])): ?>
+            <div role="status" style="margin:12px 0 20px;padding:16px;border-radius:14px;background:#eeeaff;color:#36258c;font-weight:600;">
+                Your account is connected. Your landlord will confirm your flat and set your rent, maintenance, deposit and meter details before billing begins.
+            </div>
+        <?php endif; ?>
         <!-- 1. EXCLUSIVE MOBILE VIEW CODE (Isolated in views/mobile/dashboard_mobile.php) -->
         <div class="mobile-view-wrapper">
             <?php include __DIR__ . '/views/mobile/dashboard_mobile.php'; ?>

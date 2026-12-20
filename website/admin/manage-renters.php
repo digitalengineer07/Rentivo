@@ -53,7 +53,7 @@ mysqli_stmt_close($count_stmt);
 
 $total_pages = ceil($total_rows / $limit);
 
-$sql = "SELECT $property AS property_name, id, username, name, phone, email, room_no, profile_pic, last_login, agreement_expiry_date, fixed_rent, fixed_maintenance, joining_date, status FROM users WHERE (CASE WHEN status = 'active' THEN 'active' ELSE 'moved_out' END) = ?";
+$sql = "SELECT $property AS property_name, id, username, name, phone, email, room_no, profile_pic, last_login, agreement_expiry_date, fixed_rent, fixed_maintenance, joining_date, status, rent_billing_mode, billing_mode_source FROM users WHERE (CASE WHEN status = 'active' THEN 'active' ELSE 'moved_out' END) = ?";
 $params = [$filter_status]; $types = "s";
 if ($query !== '') {
     $sql .= " AND (username LIKE ? OR name LIKE ?)";
@@ -346,7 +346,9 @@ $admin_user = htmlspecialchars($_SESSION['admin'], ENT_QUOTES, 'UTF-8');
                             </div>
                         </td>
                         <td style="padding: 12px 10px;">
-                            <?php if ($u['status'] === 'active'): ?>
+                            <?php if ($u['status'] === 'active' && $u['billing_mode_source'] === 'self registration' && empty($u['rent_billing_mode'])): ?>
+                                <span style="padding: 6px 12px; background: #fff4db; color: #925400; border-radius:20px; font-size:12px; font-weight:600;">Billing setup pending</span>
+                            <?php elseif ($u['status'] === 'active'): ?>
                                 <span style="padding: 6px 12px; background: rgba(16, 185, 129, 0.1); color: #10B981; border-radius: 20px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
                                     <div style="width: 6px; height: 6px; background: #10B981; border-radius: 50%;"></div> Active
                                 </span>

@@ -4,6 +4,26 @@ if (PHP_SAPI !== 'cli-server' || getenv('RMS_ENV') !== 'development' || !getenv(
     exit;
 }
 require_once __DIR__.'/../website/backend/includes/workspace_directory.php';
+require_once __DIR__.'/local_accounts.php';
+
+function local_require_unregistered_email(string $email): void {
+    // A completed activation is different from a reserved workspace whose
+    // owner has not finished registration yet.
+    $owner = workspace_registry()->prepare("SELECT 1 FROM provisioning p
+        JOIN activation_codes a ON a.workspace='dev-'||p.slot
+        WHERE LOWER(TRIM(p.email))=? AND a.redeemed_at IS NOT NULL LIMIT 1");
+    $owner->execute([$email]);
+    $registered = (bool)$owner->fetchColumn();
+    $owner->closeCursor();
+
+    $resident = local_routes()->prepare('SELECT 1 FROM resident_routes WHERE LOWER(TRIM(email))=? LIMIT 1');
+    $resident->execute([$email]);
+    $registered = $registered || (bool)$resident->fetchColumn();
+    $resident->closeCursor();
+    if ($registered) {
+        throw new InvalidArgumentException('This email address is already registered. Please sign in with your existing account or use a different email address.');
+    }
+}
 
 function local_mail_config(): string {
     return dirname(getenv('RMS_LOCAL_OUTBOX')).DIRECTORY_SEPARATOR.'smtp.json';
@@ -43,6 +63,7 @@ function local_send_code(string $email, string $code): void {
 function local_challenge(string $email, &$delivery = null): string {
     $email = strtolower(trim($email));
     if (!filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($email)>254) throw new InvalidArgumentException('Enter a valid email address.');
+    local_require_unregistered_email($email);
     $id = bin2hex(random_bytes(20));
     $code = sprintf('%06d',random_int(0,999999));
     $path = getenv('RMS_LOCAL_OUTBOX').DIRECTORY_SEPARATOR.$id.'.txt';

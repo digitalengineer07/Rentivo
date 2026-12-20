@@ -14,6 +14,10 @@ if (!preg_match('~^/[a-zA-Z0-9_./-]*$~D',$path) || str_contains($path,'/.') ||
     exit;
 }
 $directory = !getenv('RMS_WORKSPACE');
+if ($path === '/api/workspaces/landlord-preview.php') {
+    require __DIR__.'/local_landlord_preview.php';
+    return true;
+}
 if ($directory && $path === '/api/workspaces/verify.php') {
     require_once __DIR__.'/local_verification.php';
     header('Content-Type: application/json');

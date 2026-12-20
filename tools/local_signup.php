@@ -40,7 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if (isset($_POST['join']) && ($_SESSION['join_expiry'] ?? 0)>time()) {
                 $match = workspace_lookup(trim($_POST['landlord'] ?? ''));
-                if (!$match) throw new InvalidArgumentException('Check your landlord code.');
+                if (!$match) throw new InvalidArgumentException('Landlord code not found. Check the code with your landlord and try again.');
+                local_phone(trim($_POST['phone'] ?? ''));
+                auth_new_password($_POST['password'] ?? '');
                 local_route($match['url'],'/join',$_SESSION['join_email']);
             }
             throw new InvalidArgumentException('Please verify your email again.');

@@ -75,9 +75,14 @@ function local_accept_route(string $path): void {
         try {
             local_join_resident($conn,$db,$email,$workspace);
             $result = 'joined';
+        } catch (InvalidArgumentException $e) {
+            error_log('Resident enrollment validation failed');
+            $result = 'unmatched';
+        } catch (mysqli_sql_exception $e) {
+            $result = $e->getCode() === 30001 ? 'duplicate-contact' : 'join-unavailable';
         } catch (Throwable $e) {
             error_log('Resident enrollment failed: '.get_class($e).' '.$e->getCode());
-            $result = 'unmatched';
+            $result = 'join-unavailable';
         }
         header('Location: '.getenv('RMS_WORKSPACE_DIRECTORY_URL').'/sign-in.php?mode='.$result,true,303);
         exit;
@@ -114,9 +119,17 @@ function local_join_resident($conn, PDO $db, string $email, string $workspace): 
     $name = trim($_POST['name']);
     $room = trim($_POST['room']);
     $hash = auth_new_password($_POST['password']);
+    if ($name === '' || mb_strlen($name)>100 || !preg_match('/^[0-9]{1,9}$/D',$room) || (int)$room < 1) {
+        throw new InvalidArgumentException('Enter a full name and valid flat number.');
+    }
     $db->beginTransaction();
     try {
         accounting_atomic($conn,function () use ($conn,$db,$workspace,$email,$code,$name,$room,$phone,$hash) {
+            $landlord = $conn->prepare('SELECT admin_id FROM landlord_codes WHERE BINARY code=? FOR UPDATE');
+            $landlord->bind_param('s',$code);
+            $landlord->execute();
+            $owner = $landlord->get_result()->fetch_assoc();
+            if (!$owner) throw new InvalidArgumentException('Landlord code not found.');
             $stmt = $conn->prepare("SELECT u.id,u.phone FROM users u JOIN resident_enrollment e ON e.resident_id=u.id
                 WHERE LOWER(TRIM(u.email))=? AND u.room_no=? AND TRIM(u.name)=? AND u.status='active'
                 AND e.claimed_at IS NULL AND BINARY e.initial_fingerprint=BINARY SHA2(u.password,256)
@@ -125,15 +138,32 @@ function local_join_resident($conn, PDO $db, string $email, string $workspace): 
             $stmt->bind_param('ssss',$email,$room,$name,$code);
             $stmt->execute();
             $rows = $stmt->get_result();
-            if ($rows->num_rows !== 1 || local_phone(($row=$rows->fetch_assoc())['phone']) !== $phone) {
-                throw new InvalidArgumentException('No matching enrollment');
+            if ($rows->num_rows === 1 && local_phone(($row=$rows->fetch_assoc())['phone']) === $phone) {
+                // Preserve the existing invite-based enrollment flow.
+                $id = (int)$row['id'];
+                $conn->query("UPDATE resident_enrollment SET claimed_at=NOW(),invite_hash=NULL WHERE resident_id=$id");
+                $stmt = $conn->prepare('UPDATE users SET password=?,must_change_password=0 WHERE id=?');
+                $stmt->bind_param('si',$hash,$id);
+                $stmt->execute();
+            } else {
+                // A new account has its own identity and no existing tenancy or ledger.
+                // The landlord sets billing terms after registration.
+                $username = 'resident_'.bin2hex(random_bytes(12));
+                $stmt = $conn->prepare("INSERT INTO users
+                    (username,password,name,room_no,phone,email,status,must_change_password,
+                    fixed_rent,fixed_maintenance,security_deposit,advance_payment,base_reading,
+                    onboarding_completed,rent_billing_mode,billing_mode_source)
+                    VALUES(?,?,?,?,?,?,'active',0,0,0,0,0,0,0,NULL,'self registration')");
+                $stmt->bind_param('ssssss',$username,$hash,$name,$room,$phone,$email);
+                $stmt->execute();
+                $id = (int)$conn->insert_id;
+                $admin = (int)$owner['admin_id'];
+                $fingerprint = hash('sha256',$hash);
+                $stmt = $conn->prepare('INSERT INTO resident_enrollment(resident_id,initial_fingerprint,issued_by,claimed_at) VALUES(?,?,?,NOW())');
+                $stmt->bind_param('isi',$id,$fingerprint,$admin);
+                $stmt->execute();
             }
-            $id = (int)$row['id'];
             $db->prepare('INSERT INTO resident_routes VALUES(?,?,?)')->execute([$email,$workspace,$id]);
-            $conn->query("UPDATE resident_enrollment SET claimed_at=NOW(),invite_hash=NULL WHERE resident_id=$id");
-            $stmt = $conn->prepare('UPDATE users SET password=?,must_change_password=0 WHERE id=?');
-            $stmt->bind_param('si',$hash,$id);
-            $stmt->execute();
             auth_audit($conn,'EMAIL_ENROLLED','resident',$id);
         });
         $db->commit();

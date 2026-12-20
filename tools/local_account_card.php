@@ -1,10 +1,12 @@
 <?php
 if (!defined('LOCAL_ACCOUNT_PORTAL')) { http_response_code(404); exit; }
 $mode = $_GET['mode'] ?? '';
-$details = $mode === 'details' && ($_SESSION['join_expiry'] ?? 0)>time();
+$details = in_array($mode,['details','unmatched','duplicate-contact','join-unavailable'],true) && ($_SESSION['join_expiry'] ?? 0)>time();
 $resident = in_array($mode,['resident','joined','resident-login'],true) || $details;
 if ($mode === 'failed') $error = 'Check your email, password and account type.';
-if ($mode === 'unmatched') $error = 'The details did not match an available resident profile. Confirm them with your landlord and try again.';
+if ($mode === 'unmatched') $error = 'Check your full name, flat number, password and landlord code, then try again.';
+if ($mode === 'duplicate-contact') $error = 'This email or phone number is already registered. Sign in or contact your landlord if you have an existing resident profile.';
+if ($mode === 'join-unavailable') $error = 'Resident registration is temporarily unavailable. Please try again.';
 if ($mode === 'joined') unset($_SESSION['join_email'],$_SESSION['join_expiry']);
 $verify = $directory && $mode === 'verify' && isset($_SESSION['challenge']);
 $outbox = ($_SESSION['delivery'] ?? '') === 'outbox';
@@ -29,9 +31,9 @@ $home = $directory ? '/' : htmlspecialchars(getenv('RMS_WORKSPACE_DIRECTORY_URL'
 <p class="sub"><?php
 if ($created) echo 'Share this landlord code with your residents.';
 elseif ($verify) echo $outbox ? 'Read the six-digit code in your local outbox. No email was sent.' : 'Enter the six-digit code sent to your email within 10 minutes.';
-elseif ($details) echo 'Match the details your landlord registered, then enter their code.';
+elseif ($details) echo 'Enter your details and your landlord code to create your resident account.';
 elseif (!$directory) echo 'Complete your landlord profile and set your password.';
-elseif ($mode === 'joined') echo 'Your account is connected. Sign in with your verified email.';
+elseif ($mode === 'joined') echo 'Your account is connected. Sign in with your verified email. Your landlord can set up your billing details.';
 elseif ($create) echo 'Verify your email to get started.';
 else echo 'Sign in with your email and password.';
 ?></p>
@@ -72,11 +74,44 @@ else echo 'Sign in with your email and password.';
 <label>Number of floors<input type="number" min="1" max="999" name="floors" required></label>
 <label>Total residents<input type="number" min="0" max="1000000" name="residents" required></label>
 <?php else: ?>
-<label>Flat number<input name="room" required></label>
+<label>Flat number<input name="room" inputmode="numeric" pattern="[0-9]{1,9}" required></label>
 <?php endif; ?>
 <label>Password<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" placeholder="12+ characters, letters and numbers" required></label>
 <?php if ($details): ?>
-<label>Landlord code<input name="landlord" maxlength="13" placeholder="6-digit code" required></label>
+<label>Landlord code<input id="landlordCode" name="landlord" maxlength="13" placeholder="6-digit code" required autocomplete="off"></label>
+<div>
+<button type="button" class="resend" id="verifyLandlord">Verify landlord code</button>
+<p id="landlordPreview" class="terms" role="status" aria-live="polite"></p>
+</div>
+<script>
+(() => {
+    const field = document.getElementById('landlordCode');
+    const button = document.getElementById('verifyLandlord');
+    const status = document.getElementById('landlordPreview');
+    let sequence = 0;
+    async function lookup() {
+        const code = field.value.trim().toUpperCase();
+        const request = ++sequence;
+        status.textContent = 'Checking landlord code...';
+        try {
+            const response = await fetch('/api/workspaces/landlord-preview.php?id=' + encodeURIComponent(code), {cache:'no-store'});
+            const info = await response.json();
+            if (request !== sequence) return;
+            status.textContent = response.ok
+                ? 'Landlord found: ' + info.name + ' | Property: ' + info.property
+                : info.message;
+        } catch {
+            if (request === sequence) status.textContent = 'Could not check the landlord code. Please try again.';
+        }
+    }
+    field.addEventListener('input', () => {
+        ++sequence;
+        status.textContent = '';
+        if (/^[0-9]{6}$/.test(field.value.trim()) || /^[A-Za-z0-9]{6}$/.test(field.value.trim())) lookup();
+    });
+    button.addEventListener('click', lookup);
+})();
+</script>
 <?php endif; ?>
 </div>
 <button class="cta" <?= $details ? 'name="join"' : '' ?>><?= $details ? 'Create resident account' : 'Create landlord account' ?></button>

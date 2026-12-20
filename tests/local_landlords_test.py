@@ -173,21 +173,51 @@ def web_signup():
         blocked('UPDATE renter_dev_4.users SET '+contact)
     local.sql("UPDATE renter_dev_4.users SET phone='+91 98765 43211'")
     details = verify('resident@example.test','resident')
+    assert 'verifyLandlord' in details and 'landlordPreview' in details
+    preview = browser.get(DIRECTORY+'/api/workspaces/landlord-preview.php',params={'id':code},timeout=10)
+    assert preview.status_code==200 and preview.json()=={'name':'Local Owner','property':'North Court'}
+    unknown = '000000'
+    assert browser.get(DIRECTORY+'/api/workspaces/landlord-preview.php',params={'id':unknown},timeout=10).status_code==404
+    print('Verified resident landlord preview and unknown code checks passed.')
     def join(value):
         return page(start+'?mode=details',csrf=csrf(details),join='1',name='Local Resident',room='402',
             phone='9876543211',password=password,landlord=value)
-    assert 'did not match' in join(local.sql('SELECT code FROM renter.landlord_codes LIMIT 1'))
+    rejected = join(local.sql('SELECT code FROM renter.landlord_codes LIMIT 1'))
+    assert 'already registered' in rejected
+    assert 'name="landlord"' in rejected and 'name="join"' in rejected
     assert 'account is connected' in join(code)
     login('resident@example.test','resident')
     resident_page = page(base+'renter/profile.php')
     assert all(v in resident_page for v in [code,'Local Owner','North Court','resident@example.test'])
     assert 'web@example.test' not in resident_page and '1991-04-08' not in resident_page
     assert 'Copy code' not in page(base+'admin/profile.php')
-    duplicate = verify('resident@example.test','admin')
-    assert 'already registered' in create_owner(5,duplicate,'9999999999')
-    assert local.sql('SELECT COUNT(*) FROM renter_dev_5.admin')=='0'
-    assert local.sql('SELECT COUNT(*) FROM renter_dev_5.properties')=='0'
-    assert local.sql('SELECT COUNT(*) FROM renter_dev_5.landlord_codes')=='0'
+    self_form = verify('independent@example.test','resident')
+    assert local.sql("SELECT COUNT(*) FROM renter_dev_4.users WHERE email='independent@example.test'")=='0'
+    joined = page(start+'?mode=details',csrf=csrf(self_form),join='1',name='Independent Resident',
+        room='405',phone='9876543212',password=password,landlord=code)
+    assert 'account is connected' in joined
+    assert local.sql("SELECT CONCAT(fixed_rent,'|',security_deposit,'|',IFNULL(rent_billing_mode,'pending')) FROM renter_dev_4.users WHERE email='independent@example.test'")=='0.00|0.00|pending'
+    assert local.sql("SELECT COUNT(*) FROM renter_dev_4.payments p JOIN renter_dev_4.users u ON u.id=p.user_id WHERE u.email='independent@example.test'")=='0'
+    assert 'Your account is connected' in login('independent@example.test','resident')
+    login('web@example.test','admin')
+    assert 'Billing setup pending' in page(base+'admin/manage-renters.php')
+    print('Independent resident registration, login and pending billing checks passed.')
+    import sqlite3
+    with sqlite3.connect(local.PRIVATE/'directory.sqlite') as registry:
+        for email in ('web@example.test','resident@example.test'):
+            for i in range(5):
+                registry.execute('INSERT INTO verification(id,email,issued,digest) VALUES(?,?,?,?)',
+                                 (f'duplicate-test-{email}-{i}', email, int(time.time()), ''))
+        registry.commit()
+        for email in ('web@example.test','resident@example.test'):
+            before = registry.execute('SELECT COUNT(*) FROM verification WHERE email=?',(email,)).fetchone()[0]
+            for role, mode in [('admin','create'),('resident','resident')]:
+                form = start+'?mode='+mode
+                duplicate = page(form, csrf=csrf(page(form)), email=' '+email.upper()+' ', create='1',role=role)
+                assert 'already registered' in duplicate and 'Try again in 15 minutes' not in duplicate
+                assert 'name="otp"' not in duplicate
+            assert registry.execute('SELECT COUNT(*) FROM verification WHERE email=?',(email,)).fetchone()[0]==before
+    print('Duplicate email checks precede OTP limits for both account types.')
     print('Cross-role email, phone, workspace, update, rollback and retry checks passed.')
     print('Admin and resident profile visibility passed.')
     print('Homepage signup through verification and Landlord ID passed.')
