@@ -271,6 +271,23 @@ def mobile_signup():
     assert resident['token']
     post(port,'resident/update_profile',dict(name='Mobile Resident',email='wrong@example.test',phone='9876543221'),token=resident['token'])
     assert post(port,'auth/login',dict(role='resident',email='mobile-resident@example.test',password=password))['token']
+    import requests
+    browser = requests.Session()
+    browser.trust_env = False
+    sign_in = DIRECTORY+'/sign-in.php'
+    page = browser.get(sign_in,timeout=10).text
+    csrf = re.search('name="csrf" value="([^"]+)"',page)[1]
+    logged = browser.post(sign_in,data=dict(portal='1',csrf=csrf,login='1',role='admin',
+        email='mobile-owner@example.test',password=password),timeout=30)
+    assert logged.url.endswith('/admin/dashboard.php')
+    selected = browser.get(verified['url']+'/admin/resident-billing-setup.php?id='+str(resident['user']['id']),timeout=10).text
+    csrf = re.search('name="csrf" value="([^"]+)"',selected)
+    deleted = browser.post(verified['url']+'/admin/delete-renter.php',
+        data=dict(id=resident['user']['id'],csrf=csrf[1]),timeout=10).json()
+    assert deleted['success'], deleted
+    post(18790,'workspaces/email-lookup',dict(role='resident',email='mobile-resident@example.test'),400)
+    assert post(18790,'workspaces/verify',{'email':'mobile-resident@example.test'})['challenge']
+    print('Deleted unbilled resident can register again; old login route was removed.')
     print('Mobile email OTP signup, landlord and resident login, grant replay and verified email protection passed.')
 
 
