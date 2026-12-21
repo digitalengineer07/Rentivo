@@ -64,7 +64,7 @@ function enrollment_reset($conn, int $admin, int $resident): array {
         $account = mysqli_fetch_assoc(accounting_query($conn, "SELECT status FROM users WHERE id=$resident FOR UPDATE"));
         if (!$account || $account['status'] !== 'active') throw new InvalidArgumentException('Choose an active resident.');
         $placeholder = password_hash(bin2hex(random_bytes(32)), PASSWORD_BCRYPT, ['cost'=>12]);
-        $stmt = mysqli_prepare($conn, 'UPDATE users SET password=?,must_change_password=1 WHERE id=?');
+        $stmt = $conn->prepare('UPDATE users SET password=?,must_change_password=1 WHERE id=?');
         if (!$stmt) throw new RuntimeException('Unable to prepare password reset.');
         mysqli_stmt_bind_param($stmt, 'si', $placeholder, $resident);
         if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Unable to reset this resident password.');
@@ -103,7 +103,7 @@ function enrollment_claim($conn, string $code, string $token, string $password, 
             AND l.code='$code' AND e.initial_fingerprint='$fingerprint' AND e.claimed_at IS NULL AND e.expires_at>NOW()");
         if (mysqli_affected_rows($conn) !== 1) throw new InvalidArgumentException($invalid);
         $passwordHash = auth_new_password($password);
-        $stmt = mysqli_prepare($conn, 'UPDATE users SET password=?,must_change_password=0 WHERE id=?');
+        $stmt = $conn->prepare('UPDATE users SET password=?,must_change_password=0 WHERE id=?');
         if (!$stmt) throw new RuntimeException('Unable to prepare account setup.');
         mysqli_stmt_bind_param($stmt, 'si', $passwordHash, $id);
         if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Unable to complete account setup.');

@@ -89,13 +89,13 @@
             <!-- Notifications -->
             <?php
                 if (!isset($conn)) { require_once "../db.php"; }
-                $pending_pay_q = mysqli_query($conn, "SELECT COUNT(id) as total FROM payment_notifications WHERE status = 'Pending'");
+                $pending_pay_q = $conn->query("SELECT COUNT(id) as total FROM payment_notifications WHERE status = 'Pending'");
                 $pending_pay_count = mysqli_fetch_assoc($pending_pay_q)['total'] ?? 0;
                 
-                $pending_queries_q = mysqli_query($conn, "SELECT COUNT(id) as total FROM queries WHERE status = 'Pending'");
+                $pending_queries_q = $conn->query("SELECT COUNT(id) as total FROM queries WHERE status = 'Pending'");
                 $pending_queries_count = mysqli_fetch_assoc($pending_queries_q)['total'] ?? 0;
                 
-                $pending_setup_q = mysqli_query($conn, "SELECT COUNT(*) AS total FROM users WHERE status='active' AND billing_mode_source='self registration' AND rent_billing_mode IS NULL");
+                $pending_setup_q = $conn->query("SELECT COUNT(*) AS total FROM users WHERE status='active' AND billing_mode_source='self registration' AND rent_billing_mode IS NULL");
                 $pending_setup_count = $pending_setup_q ? (int)mysqli_fetch_assoc($pending_setup_q)['total'] : 0;
                 $total_notif_count = $pending_pay_count + $pending_queries_count + $pending_setup_count;
             ?>

@@ -18,7 +18,7 @@ if (isset($_GET['delete'])) {
         $error = "Security validation failed for deletion.";
     } else {
         $id = (int)$_GET['delete'];
-        mysqli_query($conn, "DELETE FROM announcements WHERE id = $id");
+        $conn->query("DELETE FROM announcements WHERE id = $id");
         $success = "Announcement deleted successfully.";
     }
 }
@@ -36,14 +36,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_announcement'])) 
         if ($title === '' || $message === '') {
             $error = "Title and message are required.";
         } else {
-            $stmt = mysqli_prepare($conn, "INSERT INTO announcements (title, message, priority) VALUES (?, ?, ?)");
+            $stmt = $conn->prepare("INSERT INTO announcements (title, message, priority) VALUES (?, ?, ?)");
             mysqli_stmt_bind_param($stmt, "sss", $title, $message, $priority);
             if (mysqli_stmt_execute($stmt)) {
                 $success = "Announcement posted successfully!";
                 
                 // Blast Email if requested
                 if ($notify_email) {
-                    $qUsers = mysqli_query($conn, "SELECT name, email FROM users WHERE email IS NOT NULL AND email != '' AND status = 'active'");
+                    $qUsers = $conn->query("SELECT name, email FROM users WHERE email IS NOT NULL AND email != '' AND status = 'active'");
                     $emails_sent = 0;
                     while ($user = mysqli_fetch_assoc($qUsers)) {
                         send_announcement_email($user['email'], $user['name'], $title, $message, $priority);
@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_announcement'])) 
 }
 
 // Fetch all announcements
-$res = mysqli_query($conn, "SELECT * FROM announcements ORDER BY created_at DESC");
+$res = $conn->query("SELECT * FROM announcements ORDER BY created_at DESC");
 $announcements = [];
 while ($row = mysqli_fetch_assoc($res)) $announcements[] = $row;
 ?>

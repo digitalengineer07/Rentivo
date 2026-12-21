@@ -20,19 +20,9 @@ try {
         }
         $match = workspace_lookup($code);
         if (!$match) throw new InvalidArgumentException('Landlord code not found.');
-        // Use only the server's loopback workspace directory.
-        if (!preg_match('~^http://127\.0\.0\.1:[0-9]+$~D',$match['url'])) {
-            throw new RuntimeException('Invalid development workspace.');
-        }
-        $curl = curl_init($match['url'].'/api/workspaces/landlord-preview.php?id='.rawurlencode($code));
-        curl_setopt_array($curl,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>3,CURLOPT_FOLLOWLOCATION=>false]);
-        $response = curl_exec($curl);
-        $status = curl_getinfo($curl,CURLINFO_HTTP_CODE);
-        curl_close($curl);
-        if ($status !== 200) throw new RuntimeException('Workspace preview unavailable.');
-        $preview = json_decode($response,true,8,JSON_THROW_ON_ERROR);
-        echo json_encode(['name'=>$preview['name'],'property'=>$preview['property']]);
-    } else {
+        local_select_workspace(parse_url($match['url'], PHP_URL_PATH));
+    }
+    {
         require_once __DIR__.'/../website/backend/includes/database_connection.php';
         $conn = rms_database_connection();
         $stmt = $conn->prepare('SELECT p.full_name, b.name AS property_name

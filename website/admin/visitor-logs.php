@@ -14,13 +14,13 @@ if ($page < 1)
 $limit = 10;
 $offset = ($page - 1) * $limit;
 
-$total_q = mysqli_query($conn, "SELECT COUNT(*) as cnt FROM login_logs");
+$total_q = $conn->query("SELECT COUNT(*) as cnt FROM login_logs");
 $total_row = mysqli_fetch_assoc($total_q);
 $total_records = $total_row['cnt'];
 $total_pages = ceil($total_records / $limit);
 
 // Fetch paginated logs
-$logs = mysqli_query($conn, "
+$logs = $conn->query("
     SELECT l.*, u.name, u.room_no 
     FROM login_logs l 
     LEFT JOIN users u ON l.user_id = u.id 

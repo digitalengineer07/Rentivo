@@ -60,7 +60,7 @@ $unified_tx_sql = "
     LIMIT $limit OFFSET $offset
 ";
 
-$transactions = mysqli_query($conn, $unified_tx_sql);
+$transactions = $conn->query($unified_tx_sql);
 
 $count_sql = "
     SELECT COUNT(*) as total 
@@ -78,7 +78,7 @@ $count_sql = "
     JOIN users u ON combined_tx.user_id = u.id
     WHERE $where_clause
 ";
-$total_rows = mysqli_fetch_assoc(mysqli_query($conn, $count_sql))['total'];
+$total_rows = mysqli_fetch_assoc($conn->query($count_sql))['total'];
 $total_pages = ceil($total_rows / $limit);
 ?>
 <!DOCTYPE html>

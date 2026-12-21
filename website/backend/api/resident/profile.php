@@ -20,7 +20,7 @@ if (isset($_GET['user_id']) && (string)$user_id !== $_GET['user_id']) {
 }
 
 try {
-    $stmt = mysqli_prepare($conn, "SELECT * FROM users WHERE id = ?");
+    $stmt = $conn->prepare("SELECT * FROM users WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "i", $user_id);
     mysqli_stmt_execute($stmt);
     $result = mysqli_stmt_get_result($stmt);

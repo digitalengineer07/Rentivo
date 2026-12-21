@@ -22,7 +22,7 @@ $dismissed_cookie = $_COOKIE['dismissed_notifs'] ?? '';
 $dismissed_ids = $dismissed_cookie ? explode(',', $dismissed_cookie) : [];
 
 // 1. Unread Announcements
-$ann_q = @mysqli_query($conn, "SELECT id, title, created_at FROM announcements WHERE created_at >= NOW() - INTERVAL 7 DAY ORDER BY created_at DESC");
+$ann_q = @$conn->query("SELECT id, title, created_at FROM announcements WHERE created_at >= NOW() - INTERVAL 7 DAY ORDER BY created_at DESC");
 if ($ann_q) {
     while($a = mysqli_fetch_assoc($ann_q)) {
         $nid = 'ann_' . $a['id'];
@@ -40,8 +40,8 @@ if ($ann_q) {
 }
 
 // 2. Rejected Payments
-try { @mysqli_query($conn, "ALTER TABLE payment_notifications ADD COLUMN is_dismissed TINYINT(1) DEFAULT 0"); } catch (Exception $e) {}
-$rej_notif_q = @mysqli_query($conn, "SELECT id, transaction_id, admin_note, amount, created_at FROM payment_notifications WHERE user_id = $notif_user_id AND status = 'Rejected' AND IFNULL(is_dismissed, 0) = 0 ORDER BY id DESC");
+try { @$conn->query("ALTER TABLE payment_notifications ADD COLUMN is_dismissed TINYINT(1) DEFAULT 0"); } catch (Exception $e) {}
+$rej_notif_q = @$conn->query("SELECT id, transaction_id, admin_note, amount, created_at FROM payment_notifications WHERE user_id = $notif_user_id AND status = 'Rejected' AND IFNULL(is_dismissed, 0) = 0 ORDER BY id DESC");
 if ($rej_notif_q) {
     while($r = mysqli_fetch_assoc($rej_notif_q)) {
         $nid = 'rej_' . $r['id'];
@@ -60,7 +60,7 @@ if ($rej_notif_q) {
 
 // 3. Outstanding Balance (Always calculated independently using decoupled status columns)
 $pure_rent_due_n = 0;
-$stmt_n = mysqli_prepare($conn, "SELECT IFNULL(SUM(rent_amount),0) as total FROM rent WHERE user_id = ? AND status = 'Due'");
+$stmt_n = $conn->prepare("SELECT IFNULL(SUM(rent_amount),0) as total FROM rent WHERE user_id = ? AND status = 'Due'");
 if ($stmt_n) {
     mysqli_stmt_bind_param($stmt_n, "i", $notif_user_id);
     mysqli_stmt_execute($stmt_n);
@@ -71,7 +71,7 @@ if ($stmt_n) {
 
 $elec_due_n = 0;
 $rent_portion_due_n = 0;
-$stmt_n2 = mysqli_prepare($conn, "SELECT amount, rent_amount, maintenance, dues, status, elec_status, rent_status FROM electricity WHERE user_id = ?");
+$stmt_n2 = $conn->prepare("SELECT amount, rent_amount, maintenance, dues, status, elec_status, rent_status FROM electricity WHERE user_id = ?");
 if ($stmt_n2) {
     mysqli_stmt_bind_param($stmt_n2, "i", $notif_user_id);
     mysqli_stmt_execute($stmt_n2);
@@ -89,7 +89,7 @@ if ($stmt_n2) {
     mysqli_stmt_close($stmt_n2);
 }
 
-$u_adj_q = @mysqli_query($conn, "SELECT pending_adjustment FROM users WHERE id = $notif_user_id");
+$u_adj_q = @$conn->query("SELECT pending_adjustment FROM users WHERE id = $notif_user_id");
 $unbilled_adj_n = $u_adj_q ? (float)(mysqli_fetch_assoc($u_adj_q)['pending_adjustment'] ?? 0) : 0;
 
 $notif_total_due = $elec_due_n + $pure_rent_due_n + $rent_portion_due_n - $unbilled_adj_n;
@@ -110,7 +110,7 @@ if ($notif_total_due > 0) {
 }
 
 // 4. App Notifications
-$app_n_q = @mysqli_query($conn, "SELECT id, title, message, type, created_at FROM app_notifications WHERE user_id = $notif_user_id ORDER BY created_at DESC LIMIT 20");
+$app_n_q = @$conn->query("SELECT id, title, message, type, created_at FROM app_notifications WHERE user_id = $notif_user_id ORDER BY created_at DESC LIMIT 20");
 if ($app_n_q) {
     while($n = mysqli_fetch_assoc($app_n_q)) {
         $nid = 'app_' . $n['id'];

@@ -5,7 +5,7 @@ $current_page = basename($_SERVER['PHP_SELF']);
 // Mid-session revocation check
 if (isset($_SESSION['user_id']) && isset($conn)) {
     $uid_chk = (int)$_SESSION['user_id'];
-    $chk_status = mysqli_query($conn, "SELECT status FROM users WHERE id = $uid_chk");
+    $chk_status = $conn->query("SELECT status FROM users WHERE id = $uid_chk");
     if ($chk_status && $row_chk = mysqli_fetch_assoc($chk_status)) {
         if ($row_chk['status'] !== 'active') {
             session_destroy();

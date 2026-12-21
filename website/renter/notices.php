@@ -32,7 +32,7 @@ if (!empty($new_dismissed)) {
 }
 
 // User Profile for Header
-$stmt = mysqli_prepare($conn, "SELECT username, name, profile_pic, room_no FROM users WHERE id = ?");
+$stmt = $conn->prepare("SELECT username, name, profile_pic, room_no FROM users WHERE id = ?");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -43,7 +43,7 @@ mysqli_stmt_close($stmt);
 
 // Fetch Announcements from DB
 $notices = [];
-$res = mysqli_query($conn, "SELECT * FROM announcements ORDER BY created_at DESC");
+$res = $conn->query("SELECT * FROM announcements ORDER BY created_at DESC");
 if ($res) {
     while ($row = mysqli_fetch_assoc($res)) {
         $priority = $row['priority'] ?? 'Normal';

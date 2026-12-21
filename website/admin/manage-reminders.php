@@ -58,12 +58,12 @@ foreach (['Rent'=>['rent','rent_amount'], 'Electricity'=>['electricity','total_a
 }
 
 // Fetch recently sent reminders
-$history = mysqli_query($conn, "SELECT h.*, u.name as renter_name, u.room_no FROM payment_reminders h JOIN users u ON h.user_id = u.id WHERE u.status = 'active' ORDER BY h.sent_at DESC LIMIT 10");
+$history = $conn->query("SELECT h.*, u.name as renter_name, u.room_no FROM payment_reminders h JOIN users u ON h.user_id = u.id WHERE u.status = 'active' ORDER BY h.sent_at DESC LIMIT 10");
 
 // Calculate KPIs
 $kpi_unpaid = count($dues);
 
-$month_q = mysqli_query($conn, "SELECT COUNT(*) as cnt FROM payment_reminders WHERE MONTH(sent_at) = MONTH(CURRENT_DATE()) AND YEAR(sent_at) = YEAR(CURRENT_DATE())");
+$month_q = $conn->query("SELECT COUNT(*) as cnt FROM payment_reminders WHERE MONTH(sent_at) = MONTH(CURRENT_DATE()) AND YEAR(sent_at) = YEAR(CURRENT_DATE())");
 $kpi_sent = mysqli_fetch_assoc($month_q)['cnt'] ?? 0;
 
 $kpi_scheduled = count(array_filter($dues, function($d) { return $d['reminder_status'] == 'Enabled'; }));

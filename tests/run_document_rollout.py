@@ -40,8 +40,12 @@ def main():
         def run(args, **options):
             return subprocess.run(args, check=True, env=env, cwd=root, **options)
 
-        with backup.open("wb") as output:
-            run([dump, *local, "--no-data", "--skip-lock-tables", "renter_rollout_test"], stdout=output)
+        template = Path(os.environ["LOCALAPPDATA"]) / "MalikSync" / "development" / "rollout-test-schema.sql" if os.name == "nt" else None
+        if template is not None and template.is_file():
+            backup.write_bytes(template.read_bytes())
+        else:
+            with backup.open("wb") as output:
+                run([dump, *local, "--no-data", "--skip-lock-tables", "renter_rollout_test"], stdout=output)
         run([mysql, *local, "-e", "CREATE DATABASE " + database])
         try:
             with backup.open("rb") as schema:

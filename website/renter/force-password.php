@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 !hash_equals(auth_web_fingerprint($row['password']), $_SESSION['auth_fingerprint'] ?? '')) {
                 throw new InvalidArgumentException('Sign in again before changing your password.');
             }
-            $stmt = mysqli_prepare($conn, 'UPDATE users SET password=?,must_change_password=0 WHERE id=?');
+            $stmt = $conn->prepare('UPDATE users SET password=?,must_change_password=0 WHERE id=?');
             if (!$stmt) throw new RuntimeException('Unable to prepare password change.');
             mysqli_stmt_bind_param($stmt, 'si', $newHash, $user_id);
             if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Unable to change password.');

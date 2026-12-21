@@ -4,7 +4,7 @@ require_once __DIR__ . '/auth_controls.php';
 function auth_recovery_admin($conn, string $username): ?int {
     $configured = getenv('RMS_ADMIN_RECOVERY_USERNAME');
     if (!$configured || $username !== $configured || !filter_var(getenv('RMS_ADMIN_RECOVERY_EMAIL'), FILTER_VALIDATE_EMAIL)) return null;
-    $stmt = mysqli_prepare($conn, 'SELECT id FROM admin WHERE username=?');
+    $stmt = $conn->prepare('SELECT id FROM admin WHERE username=?');
     if (!$stmt) throw new RuntimeException('Recovery is unavailable.');
     mysqli_stmt_bind_param($stmt, 's', $username);
     if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Recovery is unavailable.');
@@ -38,7 +38,7 @@ function auth_complete_admin_reset($conn, int $id, string $secret, string $passw
         accounting_query($conn, "DELETE FROM admin_password_resets WHERE admin_id=$id AND secret_hash='$hash' AND expires_at>NOW()");
         if (mysqli_affected_rows($conn) !== 1) throw new InvalidArgumentException($invalid);
         $digest = auth_new_password($password);
-        $stmt = mysqli_prepare($conn, 'UPDATE admin SET password=? WHERE id=?');
+        $stmt = $conn->prepare('UPDATE admin SET password=? WHERE id=?');
         if (!$stmt) throw new RuntimeException('Recovery is unavailable.');
         mysqli_stmt_bind_param($stmt, 'si', $digest, $id);
         if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Recovery is unavailable.');

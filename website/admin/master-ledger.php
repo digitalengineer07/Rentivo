@@ -58,7 +58,7 @@ $sql = "SELECT u.id as user_id, u.name, u.room_no, u.status as user_status,
         WHERE u.status = 'active' OR e.id IS NOT NULL
         ORDER BY u.room_no ASC";
 
-$res = mysqli_query($conn, $sql);
+$res = $conn->query($sql);
 
 $kpi_billed = 0;
 $kpi_paid = 0;
@@ -120,7 +120,7 @@ while ($row = mysqli_fetch_assoc($res)) {
         }
         
         // Check for pending verifications
-        $vq = mysqli_query($conn, "SELECT COUNT(*) as cnt FROM payment_notifications WHERE bill_id=$bid AND status='Pending'");
+        $vq = $conn->query("SELECT COUNT(*) as cnt FROM payment_notifications WHERE bill_id=$bid AND status='Pending'");
         $vr = mysqli_fetch_assoc($vq);
         if ($vr['cnt'] > 0) {
             $status = 'Pending Verif.';
@@ -139,7 +139,7 @@ while ($row = mysqli_fetch_assoc($res)) {
 }
 
 // Fetch all users for dropdown with pending notification count
-$users_res = mysqli_query($conn, "SELECT u.id, u.name, u.room_no, (SELECT COUNT(*) FROM payment_notifications WHERE user_id = u.id AND status='Pending') as pending_count FROM users u WHERE u.status='active' ORDER BY u.name ASC");
+$users_res = $conn->query("SELECT u.id, u.name, u.room_no, (SELECT COUNT(*) FROM payment_notifications WHERE user_id = u.id AND status='Pending') as pending_count FROM users u WHERE u.status='active' ORDER BY u.name ASC");
 $all_users = [];
 while ($row = mysqli_fetch_assoc($users_res)) {
     $all_users[] = $row;

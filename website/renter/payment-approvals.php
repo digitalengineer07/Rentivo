@@ -12,7 +12,7 @@ $user_id = (int) $_SESSION['user_id'];
 require_once "fetch_notifications.php";
 
 // User Profile for Header
-$stmt = mysqli_prepare($conn, "SELECT username, name, profile_pic, room_no FROM users WHERE id = ?");
+$stmt = $conn->prepare("SELECT username, name, profile_pic, room_no FROM users WHERE id = ?");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -38,13 +38,13 @@ $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
 $limit = 5;
 $offset = ($page - 1) * $limit;
 
-$total_res = mysqli_query($conn, "SELECT COUNT(*) as total FROM payment_notifications WHERE user_id = $user_id");
+$total_res = $conn->query("SELECT COUNT(*) as total FROM payment_notifications WHERE user_id = $user_id");
 $total_row = mysqli_fetch_assoc($total_res);
 $total_records = $total_row['total'];
 $total_pages = ceil($total_records / $limit);
 
 $approvals = [];
-$res = mysqli_query($conn, "SELECT * FROM payment_notifications WHERE user_id = $user_id ORDER BY created_at DESC LIMIT $limit OFFSET $offset");
+$res = $conn->query("SELECT * FROM payment_notifications WHERE user_id = $user_id ORDER BY created_at DESC LIMIT $limit OFFSET $offset");
 if ($res) {
     while ($row = mysqli_fetch_assoc($res)) {
         $approvals[] = $row;

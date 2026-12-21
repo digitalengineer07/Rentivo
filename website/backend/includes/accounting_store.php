@@ -5,7 +5,7 @@ require_once __DIR__.'/billing_policies.php';
 function accounting_event($conn, string $type, int $user, string $reference, array $detail): void {
     $actor = (int)($_SESSION['admin_id'] ?? 0);
     $json = json_encode($detail, JSON_THROW_ON_ERROR);
-    $stmt = mysqli_prepare($conn, 'INSERT INTO accounting_events(event_type,user_id,actor_id,reference,detail) VALUES(?,?,?,?,?)');
+    $stmt = $conn->prepare('INSERT INTO accounting_events(event_type,user_id,actor_id,reference,detail) VALUES(?,?,?,?,?)');
     if (!$stmt) throw new RuntimeException('Accounting migration required.');
     mysqli_stmt_bind_param($stmt, 'siiss', $type, $user, $actor, $reference, $json);
     if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Unable to save accounting audit event.');
@@ -36,7 +36,7 @@ function accounting_claim_receipt($conn, int $user, int $received, string $mode,
         if (mysqli_num_rows(accounting_query($conn, "SELECT id FROM payments WHERE transaction_id='$safe' LIMIT 1"))) throw new RuntimeException('Transaction reference has already been posted.');
     }
     $decimal = accounting_decimal($received);
-    $stmt = mysqli_prepare($conn, 'INSERT INTO accounting_receipts(reference,user_id,received,payment_mode,external_reference) VALUES(?,?,?,?,?)');
+    $stmt = $conn->prepare('INSERT INTO accounting_receipts(reference,user_id,received,payment_mode,external_reference) VALUES(?,?,?,?,?)');
     mysqli_stmt_bind_param($stmt, 'sisss', $reference, $user, $decimal, $mode, $uniqueExternal);
     if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Receipt or bank transaction was already processed.');
     accounting_event($conn, 'receipt', $user, $reference, ['amount'=>$decimal,'mode'=>$mode,'external_reference'=>$uniqueExternal]);
@@ -44,7 +44,7 @@ function accounting_claim_receipt($conn, int $user, int $received, string $mode,
 }
 
 function accounting_query($conn, string $sql) {
-    $result = mysqli_query($conn, $sql);
+    $result = $conn->query($sql);
     if ($result === false) throw new RuntimeException('Accounting database operation failed: ' . mysqli_error($conn));
     return $result;
 }
@@ -82,7 +82,7 @@ function accounting_post($conn, int $user, string $type, int $id, string $month,
     if (!$parsed || $parsed->format('Y-m-d') !== $date || $date > date('Y-m-d')) throw new InvalidArgumentException('Invalid payment date.');
     billing_require_open_period($conn,substr($date,0,7));
     $hash = generate_payment_hash($user, $paid, $reference);
-    $stmt = mysqli_prepare($conn, 'INSERT INTO payments (user_id,bill_type,bill_id,month,total_amount,payment_mode,paid_amount,payment_date,payment_time,transaction_id,sys_tx_id,verification_hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+    $stmt = $conn->prepare('INSERT INTO payments (user_id,bill_type,bill_id,month,total_amount,payment_mode,paid_amount,payment_date,payment_time,transaction_id,sys_tx_id,verification_hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
     if (!$stmt) throw new RuntimeException('Cannot prepare receipt.');
     mysqli_stmt_bind_param($stmt, 'isisssssssss', $user, $type, $id, $month, $total, $mode, $paid, $date, $time, $transaction, $reference, $hash);
     if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Cannot save receipt: ' . mysqli_stmt_error($stmt));
@@ -213,7 +213,7 @@ function accounting_onboarding($conn, int $user, $amount, string $mode, string $
             $month = (new DateTimeImmutable($profile['joining_date']))->format('F Y');
             billing_require_open_period($conn,$month);
             $rentDecimal = accounting_decimal($rent);
-            $stmt = mysqli_prepare($conn, "INSERT INTO rent(user_id,month,rent_amount,status,due_date) VALUES (?, ?, ?, 'Due', ?)");
+            $stmt = $conn->prepare("INSERT INTO rent(user_id,month,rent_amount,status,due_date) VALUES (?, ?, ?, 'Due', ?)");
             mysqli_stmt_bind_param($stmt, 'isss', $user, $month, $rentDecimal, $profile['joining_date']);
             if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Unable to create joining rent invoice.');
             $bill = mysqli_insert_id($conn);
@@ -266,7 +266,7 @@ function accounting_reverse_receipt($conn, int $paymentId, string $reason): void
         }
         if ($walletDebit > accounting_paise($profile['advance_payment'])) throw new RuntimeException('Receipt credit was already consumed. Reconcile its allocations before reversal.');
         $reverse = 'REV-' . bin2hex(random_bytes(12));
-        $stmt = mysqli_prepare($conn, 'INSERT INTO accounting_reversals(original_reference,reversal_reference,reason) VALUES(?,?,?)');
+        $stmt = $conn->prepare('INSERT INTO accounting_reversals(original_reference,reversal_reference,reason) VALUES(?,?,?)');
         mysqli_stmt_bind_param($stmt, 'sss', $original, $reverse, $reason);
         if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Cannot record reversal.');
         foreach ($rows as $payment) {

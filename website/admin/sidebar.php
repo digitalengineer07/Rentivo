@@ -67,10 +67,10 @@ if (!isset($current_page)) {
             <i class='bx bx-bar-chart-alt-2'></i> <span>Analytics & Reports</span>
         </a>
         <?php
-            $pending_pay_q = mysqli_query($conn, "SELECT COUNT(id) as total FROM payment_notifications WHERE status = 'Pending'");
+            $pending_pay_q = $conn->query("SELECT COUNT(id) as total FROM payment_notifications WHERE status = 'Pending'");
             $pending_pay_count = mysqli_fetch_assoc($pending_pay_q)['total'] ?? 0;
             
-            $pending_queries_q = mysqli_query($conn, "SELECT COUNT(id) as total FROM queries WHERE status = 'Pending'");
+            $pending_queries_q = $conn->query("SELECT COUNT(id) as total FROM queries WHERE status = 'Pending'");
             $pending_queries_count = mysqli_fetch_assoc($pending_queries_q)['total'] ?? 0;
         ?>
         <a href="payment-verifications.php" class="nav-item <?php echo $current_page == 'payment-verifications.php' ? 'active' : ''; ?>" style="position: relative;">

@@ -9,7 +9,9 @@ if (!$signupUrl && !$portal && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0
     $signupUrl = 'http://127.0.0.1:8790';
 }
 if (!$portal && $signupUrl && !isset($_GET['legacy'])) {
-    header('Location: '.$signupUrl.'/sign-in.php');
+    $mode = $_GET['mode'] ?? '';
+    $query = in_array($mode,['create','resident','login','resident-login'],true) ? '?mode='.rawurlencode($mode) : '';
+    header('Location: '.$signupUrl.'/sign-in.php'.$query);
     exit;
 }
 if (!$portal) {

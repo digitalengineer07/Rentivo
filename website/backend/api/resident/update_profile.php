@@ -68,7 +68,7 @@ if (!$name) {
 }
 
 try {
-    $stmt = mysqli_prepare($conn, "UPDATE users SET name = ?, phone = COALESCE(?,phone), whatsapp = ?, email = COALESCE(?,email) WHERE id = ?");
+    $stmt = $conn->prepare("UPDATE users SET name = ?, phone = COALESCE(?,phone), whatsapp = ?, email = COALESCE(?,email) WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "ssssi", $name, $phone, $whatsapp, $email, $user_id);
     
     if (mysqli_stmt_execute($stmt)) {

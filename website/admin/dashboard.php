@@ -10,7 +10,7 @@ include "../db.php";
 
 /* Stats fetching */
 // Dynamically get the latest billed month from the database instead of hardcoding 'last month'
-$latest_month_query = mysqli_query($conn, "SELECT month FROM electricity ORDER BY STR_TO_DATE(CONCAT('01 ', month), '%d %M %Y') DESC LIMIT 1");
+$latest_month_query = $conn->query("SELECT month FROM electricity ORDER BY STR_TO_DATE(CONCAT('01 ', month), '%d %M %Y') DESC LIMIT 1");
 if ($latest_month_row = mysqli_fetch_assoc($latest_month_query)) {
     $prev_month_str = $latest_month_row['month'];
 } else {
@@ -25,8 +25,8 @@ $total_dues_total = $financial['net_paise'] / 100;
 $elec_collected_total = $latest_financial['applied']['amount'] / 100;
 $total_revenue_total = $financial['cash_paise'] / 100;
 
-$renters = mysqli_query($conn, "SELECT * FROM users WHERE status = 'active' ORDER BY id ASC");
-$elec_records = mysqli_query($conn, "SELECT e.*, u.name as renter_name FROM electricity e JOIN users u ON e.user_id = u.id ORDER BY e.id DESC LIMIT 6");
+$renters = $conn->query("SELECT * FROM users WHERE status = 'active' ORDER BY id ASC");
+$elec_records = $conn->query("SELECT e.*, u.name as renter_name FROM electricity e JOIN users u ON e.user_id = u.id ORDER BY e.id DESC LIMIT 6");
 
 $admin_user = htmlspecialchars($_SESSION['admin'], ENT_QUOTES, 'UTF-8');
 
@@ -40,14 +40,14 @@ if (PHP_SAPI === 'cli-server' && getenv('RMS_LOCAL_PAYEE_FILE')) {
 }
 
 /* Login Tracking Statistics */
-$today_logins = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as count FROM login_logs WHERE DATE(login_time) = CURDATE() AND user_type='renter'"))['count'];
-$month_logins = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as count FROM login_logs WHERE MONTH(login_time) = MONTH(CURDATE()) AND YEAR(login_time) = YEAR(CURDATE()) AND user_type='renter'"))['count'];
-$unique_visitors = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(DISTINCT user_id) as count FROM login_logs WHERE user_type='renter'"))['count'];
-$total_renters_count = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as count FROM users WHERE status = 'active'"))['count'];
+$today_logins = mysqli_fetch_assoc($conn->query("SELECT COUNT(*) as count FROM login_logs WHERE DATE(login_time) = CURDATE() AND user_type='renter'"))['count'];
+$month_logins = mysqli_fetch_assoc($conn->query("SELECT COUNT(*) as count FROM login_logs WHERE MONTH(login_time) = MONTH(CURDATE()) AND YEAR(login_time) = YEAR(CURDATE()) AND user_type='renter'"))['count'];
+$unique_visitors = mysqli_fetch_assoc($conn->query("SELECT COUNT(DISTINCT user_id) as count FROM login_logs WHERE user_type='renter'"))['count'];
+$total_renters_count = mysqli_fetch_assoc($conn->query("SELECT COUNT(*) as count FROM users WHERE status = 'active'"))['count'];
 $visitor_ratio = $total_renters_count > 0 ? round(($unique_visitors / $total_renters_count) * 100) : 0;
 
 /* Recent Login Activity */
-$recent_logins = mysqli_query($conn, "
+$recent_logins = $conn->query("
     SELECT l.*, u.name 
     FROM login_logs l 
     JOIN users u ON l.user_id = u.id 
@@ -62,7 +62,7 @@ $first_day = date('w', strtotime("$year-$month-01"));
 $days_in_month = date('t'); $today = date('j');
 
 /* Support Queries Statistics */
-$pending_queries = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as count FROM queries WHERE status='Pending'"))['count'];
+$pending_queries = mysqli_fetch_assoc($conn->query("SELECT COUNT(*) as count FROM queries WHERE status='Pending'"))['count'];
 
 /* Feature 1: Resident Due Grid */
 $target_month = date('F Y', strtotime('first day of last month')); // Billing uses "F Y" string
@@ -106,7 +106,7 @@ $rent_history_sql = "
     LIMIT $limit OFFSET $offset
 ";
 
-$rent_history_results = mysqli_query($conn, $rent_history_sql);
+$rent_history_results = $conn->query($rent_history_sql);
 
 // Rent Due KPIs
 $rh_kpi_sql = "
@@ -116,7 +116,7 @@ $rh_kpi_sql = "
     FROM electricity r
     WHERE status != 'Paid'
 ";
-$rh_kpis = mysqli_fetch_assoc(mysqli_query($conn, $rh_kpi_sql));
+$rh_kpis = mysqli_fetch_assoc($conn->query($rh_kpi_sql));
 
 /* Feature 2: Unified Transactions */
 $transaction_range = $_GET['tx_range'] ?? 'All';
@@ -141,7 +141,7 @@ $unified_tx_sql = "
     ORDER BY payment_date DESC, payment_time DESC
     LIMIT 10
 ";
-$recent_transactions = mysqli_query($conn, $unified_tx_sql);
+$recent_transactions = $conn->query($unified_tx_sql);
 ?>
 <!doctype html>
 <html lang="en">
@@ -631,7 +631,7 @@ $recent_transactions = mysqli_query($conn, $unified_tx_sql);
                         WHERE CAST(u.room_no AS UNSIGNED) BETWEEN 201 AND 502
                         ORDER BY CAST(u.room_no AS UNSIGNED) ASC
                     ";
-                    $summary_res = mysqli_query($conn, $summary_query);
+                    $summary_res = $conn->query($summary_query);
                     ?>
                     <form method="GET" class="summary-actions" id="summary-form">
                         <?php if(isset($_GET['rent_status'])): ?><input type="hidden" name="rent_status" value="<?php echo htmlspecialchars($_GET['rent_status']); ?>"><?php endif; ?>

@@ -41,7 +41,7 @@ try {
             ORDER BY e.created_at DESC 
             LIMIT 100";
             
-    $res = mysqli_query($conn, $sql);
+    $res = $conn->query($sql);
     $records = [];
     if ($res) {
         while ($r = mysqli_fetch_assoc($res)) {

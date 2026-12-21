@@ -99,7 +99,7 @@ function accounting_post_generated_bill($conn, int $user, string $month, string 
     $values = $validated['values'];
     $rentMonth = accounting_month($validated['rent_month']);
     [$screenshot, $original, $thumbnail] = $meterScreenshots;
-    $stmt = mysqli_prepare($conn, "INSERT INTO electricity (
+    $stmt = $conn->prepare("INSERT INTO electricity (
         user_id,month,payment_date,units,previous_reading,current_reading,
         units_consumed,rate_per_unit,amount,rent_amount,maintenance,dues,total_amount,
         meter_screenshot,meter_screenshot_orig,meter_screenshot_thumb,status,created_at,due_date,

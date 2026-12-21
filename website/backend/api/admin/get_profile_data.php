@@ -35,15 +35,15 @@ if (!$decoded || !isset($decoded['id']) || $decoded['role'] !== 'admin') {
 }
 
 try {
-    $total_bills_res = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as count FROM electricity"));
+    $total_bills_res = mysqli_fetch_assoc($conn->query("SELECT COUNT(*) as count FROM electricity"));
     $total_bills = $total_bills_res ? (int)$total_bills_res['count'] : 0;
 
-    $pending_elec = mysqli_fetch_assoc(mysqli_query($conn, "SELECT IFNULL(SUM(total_amount),0) as total FROM electricity WHERE status='Due'"));
-    $pending_rent = mysqli_fetch_assoc(mysqli_query($conn, "SELECT IFNULL(SUM(rent_amount),0) as total FROM rent WHERE status='Due'"));
+    $pending_elec = mysqli_fetch_assoc($conn->query("SELECT IFNULL(SUM(total_amount),0) as total FROM electricity WHERE status='Due'"));
+    $pending_rent = mysqli_fetch_assoc($conn->query("SELECT IFNULL(SUM(rent_amount),0) as total FROM rent WHERE status='Due'"));
     $total_pending = ($pending_elec ? (float)$pending_elec['total'] : 0) + ($pending_rent ? (float)$pending_rent['total'] : 0);
 
     // Get admin details
-    $admin_res = mysqli_fetch_assoc(mysqli_query($conn, "SELECT username FROM admin LIMIT 1"));
+    $admin_res = mysqli_fetch_assoc($conn->query("SELECT username FROM admin LIMIT 1"));
     $admin_username = $admin_res ? $admin_res['username'] : 'admin';
 
     http_response_code(200);

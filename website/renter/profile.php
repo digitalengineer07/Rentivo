@@ -79,16 +79,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_profile'])) {
             $emg_addr = empty($_POST['emergency_contact_address']) ? null : $_POST['emergency_contact_address'];
 
             if ($profileUploadedPath && $aadhaarPath) {
-                $stmt = mysqli_prepare($conn, "UPDATE users SET name=?, phone=?, email=?, whatsapp=?, about=?, profile_pic=?, aadhaar_file=?, dob=?, gender=?, address=?, emergency_contact_name=?, emergency_contact_relation=?, emergency_contact_phone=?, emergency_contact_address=? WHERE id=?");
+                $stmt = $conn->prepare("UPDATE users SET name=?, phone=?, email=?, whatsapp=?, about=?, profile_pic=?, aadhaar_file=?, dob=?, gender=?, address=?, emergency_contact_name=?, emergency_contact_relation=?, emergency_contact_phone=?, emergency_contact_address=? WHERE id=?");
                 mysqli_stmt_bind_param($stmt, "ssssssssssssssi", $name, $phone, $email, $whatsapp, $about, $profileUploadedPath, $aadhaarPath, $dob, $gender, $address, $emg_name, $emg_rel, $emg_phone, $emg_addr, $user_id);
             } elseif ($profileUploadedPath) {
-                $stmt = mysqli_prepare($conn, "UPDATE users SET name=?, phone=?, email=?, whatsapp=?, about=?, profile_pic=?, dob=?, gender=?, address=?, emergency_contact_name=?, emergency_contact_relation=?, emergency_contact_phone=?, emergency_contact_address=? WHERE id=?");
+                $stmt = $conn->prepare("UPDATE users SET name=?, phone=?, email=?, whatsapp=?, about=?, profile_pic=?, dob=?, gender=?, address=?, emergency_contact_name=?, emergency_contact_relation=?, emergency_contact_phone=?, emergency_contact_address=? WHERE id=?");
                 mysqli_stmt_bind_param($stmt, "sssssssssssssi", $name, $phone, $email, $whatsapp, $about, $profileUploadedPath, $dob, $gender, $address, $emg_name, $emg_rel, $emg_phone, $emg_addr, $user_id);
             } elseif ($aadhaarPath) {
-                $stmt = mysqli_prepare($conn, "UPDATE users SET name=?, phone=?, email=?, whatsapp=?, about=?, aadhaar_file=?, dob=?, gender=?, address=?, emergency_contact_name=?, emergency_contact_relation=?, emergency_contact_phone=?, emergency_contact_address=? WHERE id=?");
+                $stmt = $conn->prepare("UPDATE users SET name=?, phone=?, email=?, whatsapp=?, about=?, aadhaar_file=?, dob=?, gender=?, address=?, emergency_contact_name=?, emergency_contact_relation=?, emergency_contact_phone=?, emergency_contact_address=? WHERE id=?");
                 mysqli_stmt_bind_param($stmt, "sssssssssssssi", $name, $phone, $email, $whatsapp, $about, $aadhaarPath, $dob, $gender, $address, $emg_name, $emg_rel, $emg_phone, $emg_addr, $user_id);
             } else {
-                $stmt = mysqli_prepare($conn, "UPDATE users SET name=?, phone=?, email=?, whatsapp=?, about=?, dob=?, gender=?, address=?, emergency_contact_name=?, emergency_contact_relation=?, emergency_contact_phone=?, emergency_contact_address=? WHERE id=?");
+                $stmt = $conn->prepare("UPDATE users SET name=?, phone=?, email=?, whatsapp=?, about=?, dob=?, gender=?, address=?, emergency_contact_name=?, emergency_contact_relation=?, emergency_contact_phone=?, emergency_contact_address=? WHERE id=?");
                 mysqli_stmt_bind_param($stmt, "ssssssssssssi", $name, $phone, $email, $whatsapp, $about, $dob, $gender, $address, $emg_name, $emg_rel, $emg_phone, $emg_addr, $user_id);
             }
 
@@ -131,7 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
             $errmsg = "New password must be at least 6 characters.";
         } else {
             // Verify current
-            $stmt = mysqli_prepare($conn, "SELECT password FROM users WHERE id = ?");
+            $stmt = $conn->prepare("SELECT password FROM users WHERE id = ?");
             mysqli_stmt_bind_param($stmt, "i", $user_id);
             mysqli_stmt_execute($stmt);
             $res = mysqli_stmt_get_result($stmt);
@@ -142,7 +142,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
                 $errmsg = "Current password is incorrect.";
             } else {
                 $hashed = password_hash($new_pass, PASSWORD_DEFAULT);
-                $stmt = mysqli_prepare($conn, "UPDATE users SET password = ?, must_change_password = 0 WHERE id = ?");
+                $stmt = $conn->prepare("UPDATE users SET password = ?, must_change_password = 0 WHERE id = ?");
                 mysqli_stmt_bind_param($stmt, "si", $hashed, $user_id);
                 mysqli_stmt_execute($stmt);
                 mysqli_stmt_close($stmt);
@@ -157,7 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['change_password'])) {
 /* Removed insecure residence details updater */
 
 /* Fetch user info */
-$stmt = mysqli_prepare($conn, "SELECT * FROM users WHERE id = ?");
+$stmt = $conn->prepare("SELECT * FROM users WHERE id = ?");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $res = mysqli_stmt_get_result($stmt);
@@ -167,7 +167,7 @@ $connection = resident_profile_connection($conn,$user);
 mysqli_stmt_close($stmt);
 
 /* Fetch electricity records for this user, recent first */
-$elec_q = mysqli_prepare($conn, "SELECT * FROM electricity WHERE user_id = ? ORDER BY id DESC");
+$elec_q = $conn->prepare("SELECT * FROM electricity WHERE user_id = ? ORDER BY id DESC");
 mysqli_stmt_bind_param($elec_q, "i", $user_id);
 mysqli_stmt_execute($elec_q);
 $elec_res = mysqli_stmt_get_result($elec_q);

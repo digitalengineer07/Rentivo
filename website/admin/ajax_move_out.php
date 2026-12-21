@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // Verify user exists and is currently active
-    $check_q = mysqli_query($conn, "SELECT id, name, email, status FROM users WHERE id = $user_id");
+    $check_q = $conn->query("SELECT id, name, email, status FROM users WHERE id = $user_id");
     if (mysqli_num_rows($check_q) === 0) {
         echo json_encode(['success' => false, 'error' => 'User not found']);
         exit;
@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ($last['rent_month'] && accounting_month($last['rent_month']) > $departure && accounting_paise($last['rent_amount']) > 0))) {
                 throw new InvalidArgumentException('Correct charges after the departure month before move-out.');
             }
-            $stmt = mysqli_prepare($conn, "UPDATE users SET status='inactive', move_out_date=? WHERE id=? AND status='active'");
+            $stmt = $conn->prepare("UPDATE users SET status='inactive', move_out_date=? WHERE id=? AND status='active'");
             if (!$stmt) throw new RuntimeException('Unable to prepare move-out.');
             mysqli_stmt_bind_param($stmt, 'si', $move_out_date, $user_id);
             if (!mysqli_stmt_execute($stmt) || mysqli_stmt_affected_rows($stmt) !== 1) {

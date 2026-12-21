@@ -1,4 +1,17 @@
 <?php
+// Canonicalize the browser hostname before a session is created. The directory
+// and tenant handoffs share cookies on 127.0.0.1.
+$appUrl = getenv('RMS_APP_URL') ?: '';
+if (PHP_SAPI === 'cli-server' && getenv('RMS_ENV') === 'development' &&
+    ($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1' &&
+    $_SERVER['REQUEST_METHOD'] === 'GET' &&
+    'http://'.($_SERVER['HTTP_HOST'] ?? '') === str_replace('127.0.0.1','localhost',$appUrl) &&
+    preg_match('~^http://127\.0\.0\.1:[0-9]+$~D',$appUrl) &&
+    str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/') &&
+    !preg_match('/[\r\n]/',$_SERVER['REQUEST_URI'])) {
+    header('Location: '.$appUrl.$_SERVER['REQUEST_URI'],true,302);
+    exit;
+}
 if (PHP_SAPI !== 'cli-server' || getenv('RMS_ENV') !== 'development' ||
     ($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1' ||
     !in_array('http://'.($_SERVER['HTTP_HOST'] ?? ''), [
@@ -13,7 +26,52 @@ if (!preg_match('~^/[a-zA-Z0-9_./-]*$~D',$path) || str_contains($path,'/.') ||
     http_response_code(403);
     exit;
 }
-$directory = !getenv('RMS_WORKSPACE');
+function local_select_workspace(string $prefix): void {
+    if (!preg_match('~^/t/([1-9][0-9]{0,8})$~D',$prefix,$parts)) {
+        http_response_code(404);
+        exit;
+    }
+    $slot = $parts[1];
+    $base = getenv('RMS_LOCAL_SHARED');
+    $file = "$base/rentivo-$slot.json";
+    if (!$base || !is_file($file)) {
+        http_response_code(404);
+        exit;
+    }
+    $config = json_decode(file_get_contents($file),true,8,JSON_THROW_ON_ERROR);
+    $root = getenv('RMS_APP_URL');
+    $values = [
+        'WORKSPACE'=>"dev-$slot", 'APP_URL'=>$root.$prefix, 'WORKSPACE_DIRECTORY_URL'=>$root,
+        'DB_CONTEXT'=>$config['context'], 'WORKSPACE_PUBLISH_KEY'=>$config['publish'],
+        'WORKSPACE_ACTIVATION_HASH'=>hash('sha256',$config['activation']),
+        'WORKSPACE_ACTIVATION_EXPIRES_AT'=>$config['expires'],
+        'LOCAL_ACTIVATION'=>$config['activation'], 'PAYMENT_SECRET'=>$config['signing'],
+        'UPI_PAYEE'=>"development$slot@invalid", 'LOCAL_PAYEE_FILE'=>"$base/payee-$slot.json",
+        'PROPERTY_NAME'=>"Local workspace $slot",
+    ];
+    foreach ($values as $key=>$value) putenv("RMS_$key=$value");
+}
+$directory = !preg_match('~^(/t/([1-9][0-9]{0,8}))(/.*)$~D',$path,$route);
+if (!$directory) {
+    $prefix = $route[1];
+    $path = $route[3];
+    if (str_contains($path,'//') || preg_match('~^/(backend|uploads|libs)/|^/(db|config|developer-photo-config)\.php~i',$path)) {
+        http_response_code(403);
+        exit;
+    }
+    local_select_workspace($prefix);
+    $sessionDir = getenv('RMS_LOCAL_SHARED').'/sessions-'.$route[2];
+    if (!is_dir($sessionDir) && !mkdir($sessionDir,0700) && !is_dir($sessionDir)) {
+        http_response_code(503);
+        exit;
+    }
+    session_save_path($sessionDir);
+    session_name('MalikDev'.$route[2]);
+    session_set_cookie_params(['path'=>$prefix.'/','httponly'=>true,'samesite'=>'Strict']);
+    $_SERVER['SCRIPT_NAME'] = $prefix.$path;
+    $_SERVER['PHP_SELF'] = $prefix.$path;
+}
+
 if ($path === '/api/workspaces/landlord-preview.php') {
     require __DIR__.'/local_landlord_preview.php';
     return true;
@@ -61,7 +119,7 @@ if ($directory && !in_array($path,['/api/workspaces/signup-directory.php','/api/
     require __DIR__.'/local_signup.php';
     return true;
 }
-if (!$directory && in_array($path, ['/login.php','/admin/login.php','/join','/register'], true) && isset($_POST['portal']) && ($path !== '/register' || isset($_POST['verify']))) {
+if (!$directory && in_array($path, ['/login.php','/admin/login.php','/join','/register','/reset-admin','/reset-resident'], true) && isset($_POST['portal']) && ($path !== '/register' || isset($_POST['verify']))) {
     require_once __DIR__.'/local_accounts.php';
     local_accept_route($path);
     chdir(dirname(__DIR__.'/../website'.$path));
@@ -78,4 +136,25 @@ if ($file && is_file($file)) {
     putenv('RMS_UPI_PAYEE='.$settings['payee']);
     putenv('RMS_PROPERTY_NAME='.$settings['name']);
 }
-return false;
+if ($directory) return false;
+if ($path === '/') $path = '/index.php';
+$root = realpath(__DIR__.'/../website');
+$target = realpath($root.$path);
+if (!$target || !is_file($target) || !str_starts_with($target,$root.DIRECTORY_SEPARATOR)) {
+    http_response_code(404);
+    exit;
+}
+$ext = strtolower(pathinfo($target, PATHINFO_EXTENSION));
+if ($ext === 'php') {
+    $_SERVER['SCRIPT_FILENAME'] = $target;
+    chdir(dirname($target));
+    require $target;
+    return true;
+}
+$types = ['js'=>'text/javascript','css'=>'text/css','png'=>'image/png','jpg'=>'image/jpeg',
+    'jpeg'=>'image/jpeg','svg'=>'image/svg+xml','webp'=>'image/webp','ico'=>'image/x-icon',
+    'woff2'=>'font/woff2','woff'=>'font/woff','ttf'=>'font/ttf','webmanifest'=>'application/manifest+json'];
+if (!isset($types[$ext])) { http_response_code(404); exit; }
+header('Content-Type: '.$types[$ext]);
+readfile($target);
+return true;

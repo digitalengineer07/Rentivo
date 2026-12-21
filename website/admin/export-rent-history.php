@@ -39,7 +39,7 @@ if ($q !== '') {
     $sql .= " AND (renter_name LIKE '%$q%' OR room_no LIKE '%$q%')";
 }
 
-$stmt = mysqli_prepare($conn, $sql);
+$stmt = $conn->prepare($sql);
 mysqli_stmt_bind_param($stmt, "s", $target_month);
 mysqli_stmt_execute($stmt);
 $res = mysqli_stmt_get_result($stmt);

@@ -28,7 +28,7 @@ $sql = "SELECT p.*, u.name as renter_name, u.room_no
         JOIN users u ON p.user_id = u.id 
         WHERE $where_sql 
         ORDER BY p.payment_date DESC, p.payment_time DESC";
-$res = mysqli_query($conn, $sql);
+$res = $conn->query($sql);
 
 header('Content-Type: text/csv; charset=utf-8');
 header('Content-Disposition: attachment; filename=payments_export_' . date('Y-m-d') . '.csv');

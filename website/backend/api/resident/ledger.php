@@ -31,7 +31,7 @@ try {
             }
             $reference = 'APP-' . bin2hex(random_bytes(12));
             $decimal = accounting_decimal($amount);
-            $stmt = mysqli_prepare($conn, "INSERT INTO payment_notifications (user_id,bill_type,bill_id,amount,transaction_id,month,payment_method,sys_tx_id,status) VALUES (?,'total',0,?,?,'Total Balance','UPI',?,'Pending')");
+            $stmt = $conn->prepare("INSERT INTO payment_notifications (user_id,bill_type,bill_id,amount,transaction_id,month,payment_method,sys_tx_id,status) VALUES (?,'total',0,?,?,'Total Balance','UPI',?,'Pending')");
             mysqli_stmt_bind_param($stmt, 'isss', $user, $decimal, $utr, $reference);
             if (!mysqli_stmt_execute($stmt)) {
                 if (mysqli_stmt_errno($stmt) === 1062) throw new InvalidArgumentException('This payment reference is already in use.');

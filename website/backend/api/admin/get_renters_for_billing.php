@@ -50,7 +50,7 @@ try {
         ORDER BY u.name ASC
     ";
 
-    $result = mysqli_query($conn, $query);
+    $result = $conn->query($query);
     $renters = [];
 
     if ($result) {

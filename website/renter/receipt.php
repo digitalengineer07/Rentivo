@@ -16,7 +16,7 @@ $month = $_GET['month'] ?? '';
 $bill_id_param = $_GET['bill_id'] ?? null;
 
 // Fetch user info
-$user_stmt = mysqli_prepare($conn, "SELECT name, room_no, phone FROM users WHERE id = ?");
+$user_stmt = $conn->prepare("SELECT name, room_no, phone FROM users WHERE id = ?");
 mysqli_stmt_bind_param($user_stmt, "i", $user_id);
 mysqli_stmt_execute($user_stmt);
 $user_res = mysqli_stmt_get_result($user_stmt);
@@ -32,10 +32,10 @@ $receipt = [
 
 // Fetch payment record
 if ($bill_id_param) {
-    $pay_stmt = mysqli_prepare($conn, "SELECT * FROM payments WHERE user_id = ? AND month = ? AND bill_id = ? ORDER BY id DESC LIMIT 1");
+    $pay_stmt = $conn->prepare("SELECT * FROM payments WHERE user_id = ? AND month = ? AND bill_id = ? ORDER BY id DESC LIMIT 1");
     mysqli_stmt_bind_param($pay_stmt, "isi", $user_id, $month, $bill_id_param);
 } else {
-    $pay_stmt = mysqli_prepare($conn, "SELECT * FROM payments WHERE user_id = ? AND month = ? ORDER BY id DESC LIMIT 1");
+    $pay_stmt = $conn->prepare("SELECT * FROM payments WHERE user_id = ? AND month = ? ORDER BY id DESC LIMIT 1");
     mysqli_stmt_bind_param($pay_stmt, "is", $user_id, $month);
 }
 mysqli_stmt_execute($pay_stmt);
@@ -103,10 +103,10 @@ $due_date = 'N/A';
 $total_paid_so_far = 0;
 
 if ($bill_id_param) {
-    $all_pay_stmt = mysqli_prepare($conn, "SELECT * FROM payments WHERE user_id = ? AND month = ? AND bill_id = ? AND bill_type IN ('elec_rent', 'electricity', 'rent') ORDER BY id ASC");
+    $all_pay_stmt = $conn->prepare("SELECT * FROM payments WHERE user_id = ? AND month = ? AND bill_id = ? AND bill_type IN ('elec_rent', 'electricity', 'rent') ORDER BY id ASC");
     mysqli_stmt_bind_param($all_pay_stmt, "isi", $user_id, $month, $bill_id_param);
 } else {
-    $all_pay_stmt = mysqli_prepare($conn, "SELECT * FROM payments WHERE user_id = ? AND month = ? ORDER BY id ASC");
+    $all_pay_stmt = $conn->prepare("SELECT * FROM payments WHERE user_id = ? AND month = ? ORDER BY id ASC");
     mysqli_stmt_bind_param($all_pay_stmt, "is", $user_id, $month);
 }
 mysqli_stmt_execute($all_pay_stmt);
@@ -139,7 +139,7 @@ $receipt['payment_method'] = $receipt['payment_method_display'];
 
 if ($payment['bill_type'] == 'electricity' || $payment['bill_type'] == 'elec_rent') {
     $receipt['bill_type'] = 'Monthly Maintenance';
-    $bill_stmt = mysqli_prepare($conn, "SELECT * FROM electricity WHERE id = ? AND user_id = ?");
+    $bill_stmt = $conn->prepare("SELECT * FROM electricity WHERE id = ? AND user_id = ?");
     $bid = $payment['bill_id'];
     mysqli_stmt_bind_param($bill_stmt, "ii", $bid, $user_id);
     mysqli_stmt_execute($bill_stmt);
@@ -162,7 +162,7 @@ if ($payment['bill_type'] == 'electricity' || $payment['bill_type'] == 'elec_ren
     }
 } elseif ($payment['bill_type'] == 'rent') {
     $receipt['bill_type'] = 'Rent Bill';
-    $bill_stmt = mysqli_prepare($conn, "SELECT due_date FROM rent WHERE id = ? AND user_id = ?");
+    $bill_stmt = $conn->prepare("SELECT due_date FROM rent WHERE id = ? AND user_id = ?");
     $bid = $payment['bill_id'];
     mysqli_stmt_bind_param($bill_stmt, "ii", $bid, $user_id);
     mysqli_stmt_execute($bill_stmt);

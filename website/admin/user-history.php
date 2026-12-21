@@ -15,7 +15,7 @@ if ($id <= 0) {
 }
 
 // Fetch user details
-$stmt = mysqli_prepare($conn, "SELECT id, username, name, room_no FROM users WHERE id = ?");
+$stmt = $conn->prepare("SELECT id, username, name, room_no FROM users WHERE id = ?");
 if (!$stmt) {
     die("Database Query Failed!");
 }
@@ -31,7 +31,7 @@ if (!$user) {
 }
 
 // Fetch all consolidated history from electricity table
-$stmt = mysqli_prepare($conn, "
+$stmt = $conn->prepare("
     SELECT e.*, 
            (SELECT SUM(paid_amount - IF(adjustment_type = 'extra', adjustment_amount, 0)) FROM payments WHERE bill_type IN ('electricity', 'elec_rent') AND bill_id = e.id) as total_paid
     FROM electricity e 

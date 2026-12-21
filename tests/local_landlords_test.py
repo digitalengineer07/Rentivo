@@ -23,6 +23,8 @@ DIRECTORY = "http://127.0.0.1:18790"
 
 
 def post(port, endpoint, payload, expected=200, token=None):
+    if isinstance(port,int) and port>18790:
+        port = '18790/t/'+str(port-18790)
     headers = {'Content-Type':'application/json'}
     if token:
         headers['Authorization'] = 'Bearer '+token
@@ -52,7 +54,7 @@ def exercise():
         post(18790,'workspaces/verify',dict(start,otp='invalid'),400)
         verified = post(18790,'workspaces/verify',dict(start,otp=otp))
         post(18790,'workspaces/verify',dict(start,otp=otp),400)
-        assert verified['url']==DIRECTORY[:-1]+str(i)
+        assert verified['url']==DIRECTORY+'/t/'+str(i)
         credentials = dict(activation_code=verified['activation_code'],username='example',phone=f'912345678{i}',password='Local test password 42')
         result = post(18790+i,'workspaces/signup',credentials,201)
         post(18790+i,'workspaces/signup',credentials,400)
@@ -65,9 +67,17 @@ def exercise():
             property_id = json.load(response)['properties'][0]['id']
         post(18790+i,'admin/tenancies',dict(action='unit',property=property_id,room=201),token=tokens[i])
     assert len(codes)==3
+    post(18792,'admin/tenancies',dict(action='property',name='Unauthorized',policy='rent'),403,token=tokens[1])
+    assert local.sql("SELECT COUNT(*) FROM rentivo.shared_properties WHERE name='Unauthorized'")=='0'
+    # Synthetic registry rows on the disposable server only.
+    local.sql("""INSERT INTO rentivo.tenants(tenant_id,db_user,context_hash)
+        SELECT 10000+seq, CONCAT('scale-',seq), UNHEX(SHA2(CONCAT('fixture-',seq),256))
+        FROM rentivo.seq_1_to_2000""")
+    assert local.sql('SELECT COUNT(*) FROM rentivo.tenants')=='2003'
+    print('2003 tenant registry and cross-tenant write rejection passed')
     def read_portfolio(n):
         i = n % 3 + 1
-        request = Request(f'http://127.0.0.1:{18790+i}/api/admin/tenancies.php',
+        request = Request(f'http://127.0.0.1:18790/t/{i}/api/admin/tenancies.php',
                           headers={'Authorization':'Bearer '+tokens[i]})
         with urlopen(request,timeout=20) as response:
             data = json.load(response)
@@ -144,34 +154,34 @@ def web_signup():
     account = verify('web@example.test','admin')
     password = 'Test-only-pass-946!'
     def create_owner(slot,form,phone):
-        return page(DIRECTORY[:-1]+str(slot)+'/register', csrf=csrf(form), name='Local Owner', phone=phone,
+        return page(DIRECTORY+'/t/'+str(slot)+'/register', csrf=csrf(form), name='Local Owner', phone=phone,
         dob='1991-04-08',property='North Court',location='Delhi',floors='5',residents='20',password=password)
     assert 'already registered' in create_owner(4,account,'+91 91234-56781')
-    assert local.sql('SELECT COUNT(*) FROM renter_dev_4.admin')=='0'
+    assert local.sql('SELECT COUNT(*) FROM rentivo.shared_admin WHERE tenant_id=4')=='0'
     done = create_owner(4,account,'9876543210')
     code = re.search(r'id="code">([0-9]{6})<',done)[1]
-    assert local.sql('SELECT resident_count FROM renter_dev_4.landlord_profiles')=='20'
+    assert local.sql('SELECT resident_count FROM rentivo.shared_landlord_profiles WHERE tenant_id=4')=='20'
     def login(email,role):
         result = browser.post(start,data=dict(portal='1',csrf=csrf(page(start)),login='1',email=email,
             role=role,password=password),timeout=20)
         assert result.status_code==200 and result.url.endswith('/'+('admin' if role=='admin' else 'renter')+'/dashboard.php'), result.url
         return result.text
     assert 'Local Owner' in login('web@example.test','admin')
-    base = DIRECTORY[:-1]+'4/'
+    base = DIRECTORY+'/t/'+'4/'
     profile = page(base+'admin/profile.php')
     assert all(v in profile for v in [code,'Local Owner','North Court','web@example.test','1991','Delhi','Copy code'])
     assert 'Welcome back' in page(start)
     assert 'name="landlord"' not in page(start+'?mode=resident')
-    local.sql("""USE renter_dev_4; SET sql_mode='';
-        INSERT INTO users (username,name,password,room_no,status,email,phone)
-        VALUES ('sample','Local Resident','pending','402','active','resident@example.test','9876543211');
-        INSERT INTO resident_enrollment(resident_id,initial_fingerprint) VALUES(LAST_INSERT_ID(),SHA2('pending',256));""")
+    local.sql("""USE rentivo; SET sql_mode='';
+        INSERT INTO shared_users (tenant_id,username,name,password,room_no,status,email,phone)
+        VALUES (4,'sample','Local Resident','pending','402','active','resident@example.test','9876543211');
+        INSERT INTO shared_resident_enrollment(tenant_id,resident_id,initial_fingerprint) VALUES(4,LAST_INSERT_ID(),SHA2('pending',256));""")
     def blocked(statement):
         result = subprocess.run([local.MYSQL/'mysql.exe',*local.LOCAL],input=statement.encode(),capture_output=True)
         assert result.returncode and b'30001' in result.stderr, result.stderr
     for contact in ["email=' WEB@example.test '", "phone='09876543210'", "email='Owner1@example.test'", "phone='+91 91234 56782'"]:
-        blocked('UPDATE renter_dev_4.users SET '+contact)
-    local.sql("UPDATE renter_dev_4.users SET phone='+91 98765 43211'")
+        blocked('UPDATE rentivo.shared_users SET '+contact)
+    local.sql("UPDATE rentivo.shared_users SET phone='+91 98765 43211'")
     details = verify('resident@example.test','resident')
     assert 'verifyLandlord' in details and 'landlordPreview' in details
     preview = browser.get(DIRECTORY+'/api/workspaces/landlord-preview.php',params={'id':code},timeout=10)
@@ -182,7 +192,7 @@ def web_signup():
     def join(value):
         return page(start+'?mode=details',csrf=csrf(details),join='1',name='Local Resident',room='402',
             phone='9876543211',password=password,landlord=value)
-    rejected = join(local.sql('SELECT code FROM renter.landlord_codes LIMIT 1'))
+    rejected = join(local.sql('SELECT code FROM rentivo.shared_landlord_codes WHERE tenant_id=1 LIMIT 1'))
     assert 'already registered' in rejected
     assert 'name="landlord"' in rejected and 'name="join"' in rejected
     assert 'account is connected' in join(code)
@@ -192,16 +202,16 @@ def web_signup():
     assert 'web@example.test' not in resident_page and '1991-04-08' not in resident_page
     assert 'Copy code' not in page(base+'admin/profile.php')
     self_form = verify('independent@example.test','resident')
-    assert local.sql("SELECT COUNT(*) FROM renter_dev_4.users WHERE email='independent@example.test'")=='0'
+    assert local.sql("SELECT COUNT(*) FROM rentivo.shared_users WHERE email='independent@example.test'")=='0'
     joined = page(start+'?mode=details',csrf=csrf(self_form),join='1',name='Independent Resident',
         room='405',phone='9876543212',password=password,landlord=code)
     assert 'account is connected' in joined
-    assert local.sql("SELECT CONCAT(fixed_rent,'|',security_deposit,'|',IFNULL(rent_billing_mode,'pending')) FROM renter_dev_4.users WHERE email='independent@example.test'")=='0.00|0.00|pending'
-    assert local.sql("SELECT COUNT(*) FROM renter_dev_4.payments p JOIN renter_dev_4.users u ON u.id=p.user_id WHERE u.email='independent@example.test'")=='0'
+    assert local.sql("SELECT CONCAT(fixed_rent,'|',security_deposit,'|',IFNULL(rent_billing_mode,'pending')) FROM rentivo.shared_users WHERE email='independent@example.test'")=='0.00|0.00|pending'
+    assert local.sql("SELECT COUNT(*) FROM rentivo.shared_payments p JOIN rentivo.shared_users u ON u.id=p.user_id WHERE u.email='independent@example.test'")=='0'
     assert 'Your account is connected' in login('independent@example.test','resident')
     login('web@example.test','admin')
     assert 'Billing setup pending' in page(base+'admin/manage-renters.php')
-    resident_id = local.sql("SELECT id FROM renter_dev_4.users WHERE email='independent@example.test'")
+    resident_id = local.sql("SELECT id FROM rentivo.shared_users WHERE email='independent@example.test'")
     setup_url = base+'admin/resident-billing-setup.php?id='+resident_id
     setup_page = page(setup_url)
     assert 'Independent Resident' in setup_page and 'new resident' in setup_page
@@ -211,9 +221,9 @@ def web_signup():
     invalid = page(setup_url,**dict(setup,received='11000.00'))
     assert 'Enter positive rent' in invalid
     assert page(setup_url,**setup).find('Billing setup saved successfully')>=0
-    assert local.sql(f"SELECT CONCAT(fixed_rent,'|',fixed_maintenance,'|',security_deposit,'|',rent_billing_mode,'|',base_reading) FROM renter_dev_4.users WHERE id={resident_id}")=='10000.00|1000.00|10000.00|advance|500'
-    assert local.sql(f"SELECT SUM(paid_amount) FROM renter_dev_4.payments WHERE user_id={resident_id} AND bill_type='security_deposit'")=='10000.00'
-    assert local.sql(f"SELECT SUM(paid_amount) FROM renter_dev_4.payments WHERE user_id={resident_id} AND bill_type='rent'")=='10000.00'
+    assert local.sql(f"SELECT CONCAT(fixed_rent,'|',fixed_maintenance,'|',security_deposit,'|',rent_billing_mode,'|',base_reading) FROM rentivo.shared_users WHERE id={resident_id}")=='10000.00|1000.00|10000.00|advance|500'
+    assert local.sql(f"SELECT SUM(paid_amount) FROM rentivo.shared_payments WHERE user_id={resident_id} AND bill_type='security_deposit'")=='10000.00'
+    assert local.sql(f"SELECT SUM(paid_amount) FROM rentivo.shared_payments WHERE user_id={resident_id} AND bill_type='rent'")=='10000.00'
     assert 'already complete' in page(setup_url,**setup)
     assert 'Independent Resident' not in page(base+'admin/resident-billing-setup.php')
     print('Billing setup notification, advance allocation, validation and duplicate submission checks passed.')
@@ -233,10 +243,28 @@ def web_signup():
                 assert 'already registered' in duplicate and 'Try again in 15 minutes' not in duplicate
                 assert 'name="otp"' not in duplicate
             assert registry.execute('SELECT COUNT(*) FROM verification WHERE email=?',(email,)).fetchone()[0]==before
+        registry.execute("DELETE FROM verification WHERE id LIKE 'duplicate-test-%'")
     print('Duplicate email checks precede OTP limits for both account types.')
     print('Cross-role email, phone, workspace, update, rollback and retry checks passed.')
     print('Admin and resident profile visibility passed.')
     print('Homepage signup through verification and Landlord ID passed.')
+    for i in range(5):
+        form = page(start)
+        failure = page(start,csrf=csrf(form),login='1',role='admin',email='web@example.test',password='Wrong-password-123')
+        assert 'Check your email, password' in failure
+    locked = page(start,csrf=csrf(page(start)),login='1',role='admin',email='web@example.test',password=password)
+    assert 'Too many sign-in attempts' in locked
+    recovery_url = start+'?mode=recover&role=admin'
+    recovery = page(recovery_url,csrf=csrf(page(recovery_url)),recover='1',role='admin',email='web@example.test')
+    message = next(p.read_text() for p in (local.PRIVATE/'outbox').glob('*.txt') if 'web@example.test' in p.read_text())
+    otp = re.search(r'verification: (\d{6})',message)[1]
+    reset = page(start+'?mode=recover-verify',csrf=csrf(recovery),recover_verify='1',otp=otp)
+    new_password = 'Recovered-password-987!'
+    done = page(start+'?mode=recover-password',csrf=csrf(reset),recover_password='1',password=new_password,confirm_password=new_password)
+    assert 'Password updated' in done
+    password = new_password
+    assert 'Local Owner' in login('web@example.test','admin')
+    print('Admin lockout feedback, verified email password recovery and restored sign-in passed.')
 
 
 def mobile_signup():
@@ -253,7 +281,7 @@ def mobile_signup():
         return post(18790,'workspaces/verify',dict(challenge=start['challenge'],otp=otp,role=role))
     password='Mobile-test-password-42!'
     verified=verify_mobile('mobile-owner@example.test','admin')
-    port=int(verified['url'].rsplit(':',1)[1])
+    port=verified['url'].rsplit(':',1)[1]
     account=post(port,'workspaces/mobile-signup',dict(role='admin',activation_code=verified['activation_code'],
         name='Mobile Owner',phone='9876543220',dob='1990-01-02',property='Mobile Court',
         location='Delhi',floors='4',residents='12',password=password),201)
@@ -293,7 +321,8 @@ def mobile_signup():
 
 def main():
     os.chdir(ROOT)
-    schema = local.schema('renter')
+    template = local.PRIVATE/'rentivo-schema.sql'
+    schema = template.read_bytes() if template.exists() else local.schema('renter')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         local.PRIVATE = Path(temp)/'settings'
         with socket.socket() as sock:
@@ -312,11 +341,25 @@ def main():
                     time.sleep(.15)
             local.sql('CREATE DATABASE renter')
             subprocess.run([local.MYSQL/'mysql.exe',*local.LOCAL,'renter'],input=schema,check=True)
+            local.migrate()
+            from tools.shared_rentivo import convert
+            convert(local)
             stop = threading.Event()
             worker = threading.Thread(target=local.main,args=(stop,))
             worker.start()
             try:
                 exercise()
+                config = json.loads((local.PRIVATE/'backend.json').read_text())
+                context = json.loads((local.PRIVATE/'rentivo-1.json').read_text())['context']
+                for statement in ['SELECT * FROM shared_admin','UPDATE shared_users SET name=name','SELECT * FROM contacts','SELECT * FROM tenants']:
+                    check = subprocess.run([local.MYSQL/'mysql.exe',*local.LOCAL[:-1],'-u'+config['user'],'rentivo'],
+                        env=dict(os.environ,MYSQL_PWD=config['password']),input=statement.encode(),capture_output=True)
+                    assert check.returncode and b'1142' in check.stderr, check.stderr
+                query = subprocess.check_output([local.MYSQL/'mysql.exe',*local.LOCAL[:-1],'-u'+config['user'],'-BN','rentivo'],
+                    env=dict(os.environ,MYSQL_PWD=config['password']),input=f"SET @rentivo_context='{context}'; SELECT COUNT(*) FROM admin; UPDATE properties SET name='bad' WHERE name='Building 2'; SELECT ROW_COUNT();".encode())
+                assert query.split()==[b'1',b'0'], query
+                assert local.sql("SELECT COUNT(*) FROM rentivo.shared_properties WHERE tenant_id=2 AND name='Building 2'")=='1'
+                print("Cross-landlord reads, writes and registry access denied")
                 web_signup()
                 mobile_signup()
                 smtp_signup()

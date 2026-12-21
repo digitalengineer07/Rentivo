@@ -25,14 +25,14 @@ if ($filter_status !== '') {
 }
 $sql .= " ORDER BY STR_TO_DATE(CONCAT('01 ', e.month), '%d %M %Y') DESC, CAST(u.room_no AS UNSIGNED) DESC, e.id DESC";
 
-$stmt = mysqli_prepare($conn, $sql);
+$stmt = $conn->prepare($sql);
 if ($params) mysqli_stmt_bind_param($stmt, $types, ...$params);
 mysqli_stmt_execute($stmt);
 $res = mysqli_stmt_get_result($stmt);
 $rows = []; while ($r = mysqli_fetch_assoc($res)) $rows[] = $r;
 mysqli_stmt_close($stmt);
 
-$months_q = mysqli_query($conn, "SELECT DISTINCT month FROM electricity ORDER BY id DESC LIMIT 24");
+$months_q = $conn->query("SELECT DISTINCT month FROM electricity ORDER BY id DESC LIMIT 24");
 $months = []; while ($m = mysqli_fetch_assoc($months_q)) $months[] = $m['month'];
 
 // --- Recharge Tracking Logic (PREVIOUS MONTH) ---
@@ -41,12 +41,12 @@ $prev_month_full = (new DateTime('first day of last month'))->format('F Y'); // 
 $prev_month_db = (new DateTime('first day of last month'))->format('Y-m'); // e.g., 2026-02
 
 // 1. Calculate Total Recharged LAST month
-$recharge_q = mysqli_query($conn, "SELECT SUM(amount) as total FROM meter_recharges WHERE DATE_FORMAT(recharge_date, '%Y-%m') = '$prev_month_db'");
+$recharge_q = $conn->query("SELECT SUM(amount) as total FROM meter_recharges WHERE DATE_FORMAT(recharge_date, '%Y-%m') = '$prev_month_db'");
 $recharge_row = mysqli_fetch_assoc($recharge_q);
 $total_recharged = $recharge_row['total'] ?? 0;
 
 // 2. Calculate Total Billed for LAST month (from all renters)
-$billed_q = mysqli_query($conn, "SELECT SUM(amount) as total FROM electricity WHERE (month = '$prev_month_db' OR month = '$prev_month_full') AND status = 'Paid'");
+$billed_q = $conn->query("SELECT SUM(amount) as total FROM electricity WHERE (month = '$prev_month_db' OR month = '$prev_month_full') AND status = 'Paid'");
 $billed_row = mysqli_fetch_assoc($billed_q);
 $total_billed = $billed_row['total'] ?? 0;
 

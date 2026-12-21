@@ -72,7 +72,7 @@ try {
                 WHERE (e1.current_reading - e1.previous_reading) > 250 " . ($month_filter ? " AND e1.$periodColumn='$month_filter'" : "") . "
                 ORDER BY units DESC LIMIT 5
             ";
-            $res = mysqli_query($conn, $query);
+            $res = $conn->query($query);
             $anoms = [];
             while($r = mysqli_fetch_assoc($res)) {
                 $anoms[] = $r;
@@ -94,7 +94,7 @@ try {
                 GROUP BY u.id
                 ORDER BY total_units DESC LIMIT 5
             ";
-            $res = mysqli_query($conn, $query);
+            $res = $conn->query($query);
             $usage = [];
             while($r = mysqli_fetch_assoc($res)) {
                 $usage[] = [
@@ -106,7 +106,7 @@ try {
             break;
 
         case 'months':
-            $res = mysqli_query($conn, "SELECT DISTINCT month FROM rent UNION SELECT DISTINCT month FROM electricity ORDER BY month DESC");
+            $res = $conn->query("SELECT DISTINCT month FROM rent UNION SELECT DISTINCT month FROM electricity ORDER BY month DESC");
             $all_months = [];
             while($m = mysqli_fetch_array($res)) {
                 $all_months[] = $m[0];
@@ -129,7 +129,7 @@ try {
             $admin_name = $_SESSION['admin'] ?? 'Admin';
             
             $q = "INSERT INTO shared_reports (token, expires_at, created_by,report_type,billing_period) VALUES (?, ?, ?, ?, ?)";
-            $stmt = mysqli_prepare($conn, $q);
+            $stmt = $conn->prepare($q);
             if ($stmt) {
                 mysqli_stmt_bind_param($stmt, "sssss", $token, $expires, $admin_name, $reportType, $period);
                 if (mysqli_stmt_execute($stmt)) {
@@ -159,7 +159,7 @@ try {
             
             if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $q = "INSERT INTO report_schedules (email, frequency) VALUES (?, ?)";
-                $stmt = mysqli_prepare($conn, $q);
+                $stmt = $conn->prepare($q);
                 if ($stmt) {
                     mysqli_stmt_bind_param($stmt, "ss", $email, $freq);
                     if (mysqli_stmt_execute($stmt)) {

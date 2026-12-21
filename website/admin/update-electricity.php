@@ -93,12 +93,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_elec'])) {
 }
 
 /* ===================== FETCH USERS ===================== */
-$users_q = mysqli_query($conn, "SELECT id, username, name, room_no FROM users ORDER BY name ASC");
+$users_q = $conn->query("SELECT id, username, name, room_no FROM users ORDER BY name ASC");
 
 /* ===================== FETCH EXISTING RECORD ===================== */
 $elec_row = null;
 if ($elec_id > 0) {
-    $stmt = mysqli_prepare($conn, "SELECT * FROM electricity WHERE id=?");
+    $stmt = $conn->prepare("SELECT * FROM electricity WHERE id=?");
     mysqli_stmt_bind_param($stmt, "i", $elec_id);
     mysqli_stmt_execute($stmt);
     $res = mysqli_stmt_get_result($stmt);
@@ -284,7 +284,7 @@ if ($elec_id > 0) {
 
             <?php
             $invoiceUser = (int)($elec_row['user_id'] ?? 0);
-            $receipts = $invoiceUser ? mysqli_query($conn, "SELECT 1 FROM payments WHERE user_id=$invoiceUser AND bill_id=$elec_id AND bill_type IN ('electricity','elec_rent') LIMIT 1") : false;
+            $receipts = $invoiceUser ? $conn->query("SELECT 1 FROM payments WHERE user_id=$invoiceUser AND bill_id=$elec_id AND bill_type IN ('electricity','elec_rent') LIMIT 1") : false;
             ?>
             <?php if ($receipts && mysqli_num_rows($receipts)): ?>
                 <form method="post" class="premium-block">

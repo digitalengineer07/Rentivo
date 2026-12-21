@@ -27,7 +27,7 @@ try {
         ORDER BY name ASC
     ";
 
-    $result = mysqli_query($conn, $query);
+    $result = $conn->query($query);
     $residents = [];
 
     if ($result) {

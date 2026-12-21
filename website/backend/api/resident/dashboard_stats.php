@@ -49,7 +49,7 @@ $user_id = (int)$decoded['id'];
 
 try {
     // 1. Fetch Profile Data
-    $stmt = mysqli_prepare($conn, "SELECT name, username, room_no, profile_pic, advance_payment, pending_adjustment FROM users WHERE id = ?");
+    $stmt = $conn->prepare("SELECT name, username, room_no, profile_pic, advance_payment, pending_adjustment FROM users WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "i", $user_id);
     mysqli_stmt_execute($stmt);
     $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -85,7 +85,7 @@ try {
         FROM payments WHERE user_id = $user_id
         ORDER BY payment_date DESC LIMIT 10
     ";
-    $hist_res = mysqli_query($conn, $hist_sql);
+    $hist_res = $conn->query($hist_sql);
     while ($row = mysqli_fetch_assoc($hist_res)) {
         $history[] = [
             'id' => $row['type'] . '_' . $row['id'],
@@ -100,7 +100,7 @@ try {
 
     // 6. Reminders / Notices
     $reminders = [];
-    $ann_q = mysqli_query($conn, "SELECT id, title, created_at FROM announcements WHERE created_at >= NOW() - INTERVAL 7 DAY ORDER BY created_at DESC LIMIT 3");
+    $ann_q = $conn->query("SELECT id, title, created_at FROM announcements WHERE created_at >= NOW() - INTERVAL 7 DAY ORDER BY created_at DESC LIMIT 3");
     while($a = mysqli_fetch_assoc($ann_q)) {
         $reminders[] = [
             'id' => 'ann_' . $a['id'],

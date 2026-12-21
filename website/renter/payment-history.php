@@ -13,7 +13,7 @@ require_once "fetch_notifications.php";
 if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
 
 /* Fetch profile */
-$stmt = mysqli_prepare($conn, "SELECT username, name, phone, whatsapp, room_no, profile_pic, must_change_password, pending_adjustment, advance_payment, advance_updated_at, fixed_rent, fixed_maintenance, rent_maint_updated_at FROM users WHERE id = ?");
+$stmt = $conn->prepare("SELECT username, name, phone, whatsapp, room_no, profile_pic, must_change_password, pending_adjustment, advance_payment, advance_updated_at, fixed_rent, fixed_maintenance, rent_maint_updated_at FROM users WHERE id = ?");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $res = mysqli_stmt_get_result($stmt);
@@ -26,7 +26,7 @@ $room_no = $user['room_no'] ?? 'N/A';
 
 /* Calculate totals */
 // 1. Rent from pure 'rent' table
-$stmt = mysqli_prepare($conn, "SELECT IFNULL(SUM(rent_amount),0) as total FROM rent WHERE user_id = ? AND status = 'Due'");
+$stmt = $conn->prepare("SELECT IFNULL(SUM(rent_amount),0) as total FROM rent WHERE user_id = ? AND status = 'Due'");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $r1 = mysqli_stmt_get_result($stmt);
@@ -35,7 +35,7 @@ $pure_rent_due = (float)($r1a['total'] ?? 0);
 mysqli_stmt_close($stmt);
 
 // 2. Electricity and Rent components from 'electricity' table (including Partial)
-$stmt = mysqli_prepare($conn, "SELECT 
+$stmt = $conn->prepare("SELECT
     IFNULL(SUM(
         GREATEST(0, e.amount - IFNULL(p.total_paid, 0))
     ), 0) as elec_total, 
@@ -64,7 +64,7 @@ $total_due = $elec_due + $rent_due - $unbilled_adj; // If adj is negative (remai
 
 
 /* Last payment */
-$stmt = mysqli_prepare($conn, "SELECT payment_date, total_amount, month FROM payments WHERE user_id = ? ORDER BY id DESC LIMIT 1");
+$stmt = $conn->prepare("SELECT payment_date, total_amount, month FROM payments WHERE user_id = ? ORDER BY id DESC LIMIT 1");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $lastp = mysqli_stmt_get_result($stmt);
@@ -73,7 +73,7 @@ mysqli_stmt_close($stmt);
 
 /* Fetch Billing Lists */
 // Get pure rents
-$stmt = mysqli_prepare($conn, "
+$stmt = $conn->prepare("
     SELECT r.id, r.month, r.rent_amount as amount, r.status, p.adjustment_amount, p.adjustment_type 
     FROM rent r 
     LEFT JOIN (SELECT bill_id, MAX(adjustment_amount) as adjustment_amount, MAX(adjustment_type) as adjustment_type FROM payments WHERE bill_type = 'rent' GROUP BY bill_id) p ON p.bill_id = r.id 
@@ -91,7 +91,7 @@ while ($row = mysqli_fetch_assoc($rent_res)) {
 mysqli_stmt_close($stmt);
 
 // Get rent portions from electricity bills (slips)
-$stmt = mysqli_prepare($conn, "
+$stmt = $conn->prepare("
     SELECT e.id, e.month, (e.rent_amount + e.maintenance + e.dues) as amount, e.status, p.adjustment_amount, p.adjustment_type 
     FROM electricity e 
     LEFT JOIN (SELECT bill_id, MAX(adjustment_amount) as adjustment_amount, MAX(adjustment_type) as adjustment_type FROM payments WHERE bill_type = 'electricity' GROUP BY bill_id) p ON p.bill_id = e.id 
@@ -108,7 +108,7 @@ while ($row = mysqli_fetch_assoc($elec_rent_res)) {
 mysqli_stmt_close($stmt);
 
 // Get advance payments 
-$stmt = mysqli_prepare($conn, "
+$stmt = $conn->prepare("
     SELECT p.id, p.month, p.paid_amount as amount, 'Paid' as status, p.adjustment_amount, p.adjustment_type 
     FROM payments p 
     WHERE p.user_id = ? AND p.bill_type = 'advance'
@@ -131,7 +131,7 @@ usort($merged_rents, function($a, $b) {
 $merged_rents = array_slice($merged_rents, 0, 10);
 
 // Electricity list (only the usage part)
-$stmt = mysqli_prepare($conn, "
+$stmt = $conn->prepare("
     SELECT e.id, e.month, e.units_consumed, e.amount, e.total_amount, e.status, p.adjustment_amount, p.adjustment_type 
     FROM electricity e 
     LEFT JOIN (SELECT bill_id, MAX(adjustment_amount) as adjustment_amount, MAX(adjustment_type) as adjustment_type FROM payments WHERE bill_type = 'electricity' GROUP BY bill_id) p ON p.bill_id = e.id 
@@ -145,7 +145,7 @@ $elecs = []; while ($row = mysqli_fetch_assoc($elec_res)) $elecs[] = $row;
 mysqli_stmt_close($stmt);
 
 // Calculate advance paid
-$stmt = mysqli_prepare($conn, "SELECT IFNULL(SUM(paid_amount), 0) as adv_paid FROM payments WHERE user_id = ? AND bill_type = 'advance'");
+$stmt = $conn->prepare("SELECT IFNULL(SUM(paid_amount), 0) as adv_paid FROM payments WHERE user_id = ? AND bill_type = 'advance'");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $adv_paid_res = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -158,7 +158,7 @@ $advance_due = max(0, ($user['advance_payment'] ?? 0) - $adv_paid);
 $dismissed_cookie_val = $_COOKIE['dismissed_notifs'] ?? '';
 $dismissed_ids_arr = $dismissed_cookie_val ? explode(',', $dismissed_cookie_val) : [];
 $has_new_notice = false;
-$ann_check_q = mysqli_query($conn, "SELECT id FROM announcements WHERE created_at >= NOW() - INTERVAL 1 DAY");
+$ann_check_q = $conn->query("SELECT id FROM announcements WHERE created_at >= NOW() - INTERVAL 1 DAY");
 if ($ann_check_q) {
     while($ac = mysqli_fetch_assoc($ann_check_q)) {
         if (!in_array('ann_' . $ac['id'], $dismissed_ids_arr)) {
@@ -175,10 +175,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['dismiss_rejection']))
         exit;
     }
     $dismiss_id = (int)$_POST['dismiss_id'];
-    try { @mysqli_query($conn, "ALTER TABLE payment_notifications ADD COLUMN is_dismissed TINYINT(1) DEFAULT 0"); } catch (Exception $e) {}
-    $owned = mysqli_query($conn, "SELECT 1 FROM payment_notifications WHERE id=$dismiss_id AND user_id=$user_id AND status='Rejected'");
+    try { @$conn->query("ALTER TABLE payment_notifications ADD COLUMN is_dismissed TINYINT(1) DEFAULT 0"); } catch (Exception $e) {}
+    $owned = $conn->query("SELECT 1 FROM payment_notifications WHERE id=$dismiss_id AND user_id=$user_id AND status='Rejected'");
     if (!$owned || !mysqli_num_rows($owned)) { http_response_code(404); exit; }
-    mysqli_query($conn, "UPDATE payment_notifications SET is_dismissed=1 WHERE id=$dismiss_id AND user_id=$user_id AND status='Rejected'");
+    $conn->query("UPDATE payment_notifications SET is_dismissed=1 WHERE id=$dismiss_id AND user_id=$user_id AND status='Rejected'");
     header("Location: dashboard.php");
     exit;
 }
@@ -199,7 +199,7 @@ $overdue_list = [];
 
 if ($total_due > 0) {
     // Collect months that are unpaid
-    $due_q = mysqli_query($conn, "SELECT month FROM rent WHERE user_id = $user_id AND status = 'Due' UNION SELECT month FROM electricity WHERE user_id = $user_id AND status = 'Due'");
+    $due_q = $conn->query("SELECT month FROM rent WHERE user_id = $user_id AND status = 'Due' UNION SELECT month FROM electricity WHERE user_id = $user_id AND status = 'Due'");
     while($dq = mysqli_fetch_assoc($due_q)) {
         $overdue_list[] = $dq['month'];
     }

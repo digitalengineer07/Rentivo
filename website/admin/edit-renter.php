@@ -15,7 +15,7 @@ $success = "";
 $error = "";
 
 // Fetch current data
-$stmt = mysqli_prepare($conn, "SELECT * FROM users WHERE id = ?");
+$stmt = $conn->prepare("SELECT * FROM users WHERE id = ?");
 mysqli_stmt_bind_param($stmt, "i", $id);
 mysqli_stmt_execute($stmt);
 $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -33,7 +33,7 @@ if (($user['billing_mode_source'] ?? '') === 'self registration' && empty($user[
 }
 
 // Check if any bills exist to disable base_reading
-$bill_check = mysqli_query($conn, "SELECT id FROM electricity WHERE user_id = $id LIMIT 1");
+$bill_check = $conn->query("SELECT id FROM electricity WHERE user_id = $id LIMIT 1");
 $has_bills = mysqli_num_rows($bill_check) > 0;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -121,7 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $types .= "i";
             $params[] = $id;
 
-            $upd = mysqli_prepare($conn, $sql);
+            $upd = $conn->prepare($sql);
             mysqli_stmt_bind_param($upd, $types, ...$params);
             
             if (mysqli_stmt_execute($upd)) {
@@ -149,7 +149,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mysqli_stmt_close($upd);
             
             // Refetch user
-            $stmt = mysqli_prepare($conn, "SELECT * FROM users WHERE id = ?");
+            $stmt = $conn->prepare("SELECT * FROM users WHERE id = ?");
             mysqli_stmt_bind_param($stmt, "i", $id);
             mysqli_stmt_execute($stmt);
             $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));

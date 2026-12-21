@@ -13,7 +13,7 @@ $user_id = (int) $_SESSION['user_id'];
 require_once "fetch_notifications.php";
 
 // User Profile for Header
-$stmt = mysqli_prepare($conn, "SELECT username, name, profile_pic, room_no FROM users WHERE id = ?");
+$stmt = $conn->prepare("SELECT username, name, profile_pic, room_no FROM users WHERE id = ?");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['aadhar_file'])) {
         if ($ext !== null) {
             try {
                 $db_path=SecureDocumentAccess::upload($conn,$user_id,'aadhaar',$file);
-                $stmt = mysqli_prepare($conn, "UPDATE users SET aadhaar_file = ? WHERE id = ?");
+                $stmt = $conn->prepare("UPDATE users SET aadhaar_file = ? WHERE id = ?");
                 mysqli_stmt_bind_param($stmt, "si", $db_path, $user_id);
                 if (!mysqli_stmt_execute($stmt)) throw new RuntimeException();
                 mysqli_stmt_close($stmt);
@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['aadhar_file'])) {
 }
 
 // Fetch User Documents
-$stmt = mysqli_prepare($conn, "SELECT aadhaar_file, agreement_document, agreement_upload_date, electricity_document, electricity_upload_date FROM users WHERE id = ?");
+$stmt = $conn->prepare("SELECT aadhaar_file, agreement_document, agreement_upload_date, electricity_document, electricity_upload_date FROM users WHERE id = ?");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $user_docs = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));

@@ -9,10 +9,10 @@ if (!isset($_SESSION['admin'])) {
 }
 
 // Fetch all renters for dropdown
-$roomLabel = mysqli_num_rows(mysqli_query($conn,"SHOW TABLES LIKE 'property_units'"))
+$roomLabel = mysqli_num_rows($conn->query("SHOW TABLES LIKE 'property_units'"))
     ? "CONCAT_WS(' / ',(SELECT p.name FROM property_units x JOIN properties p ON p.id=x.property_id WHERE x.id=users.unit_id),room_no)"
     : "room_no";
-$renters_query = mysqli_query($conn, "SELECT id, name, $roomLabel AS room_no, phone FROM users WHERE status = 'active' ORDER BY name ASC");
+$renters_query = $conn->query("SELECT id, name, $roomLabel AS room_no, phone FROM users WHERE status = 'active' ORDER BY name ASC");
 $renters = [];
 while ($row = mysqli_fetch_assoc($renters_query)) {
     $renters[] = $row;

@@ -60,10 +60,10 @@ function local_send_code(string $email, string $code): void {
     $mail->send();
 }
 
-function local_challenge(string $email, &$delivery = null): string {
+function local_challenge(string $email, &$delivery = null, bool $recovery = false): string {
     $email = strtolower(trim($email));
     if (!filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($email)>254) throw new InvalidArgumentException('Enter a valid email address.');
-    local_require_unregistered_email($email);
+    if (!$recovery) local_require_unregistered_email($email);
     $id = bin2hex(random_bytes(20));
     $code = sprintf('%06d',random_int(0,999999));
     $path = getenv('RMS_LOCAL_OUTBOX').DIRECTORY_SEPARATOR.$id.'.txt';

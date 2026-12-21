@@ -15,7 +15,7 @@ function auth_verify_account($conn, string $username, string $password, string $
     if (!in_array($role, ['admin','resident'], true)) return null;
     $table = $role === 'admin' ? 'admin' : 'users';
     $status = $role === 'admin' ? '' : ',status';
-    $stmt = mysqli_prepare($conn, "SELECT id,username,password$status FROM $table WHERE username=?");
+    $stmt = $conn->prepare("SELECT id,username,password$status FROM $table WHERE username=?");
     if (!$stmt) throw new RuntimeException('Unable to prepare login.');
     mysqli_stmt_bind_param($stmt, 's', $username);
     if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Unable to read account.');
@@ -40,7 +40,7 @@ function auth_change_password($conn, string $role, int $id, string $current, str
         if (!$row || !password_verify($current, $row['password'])) throw new InvalidArgumentException('Current password is incorrect.');
         $hash = auth_new_password($new);
         $extra = $role === 'resident' ? ',must_change_password=0' : '';
-        $stmt = mysqli_prepare($conn, "UPDATE $table SET password=?$extra WHERE id=?");
+        $stmt = $conn->prepare("UPDATE $table SET password=?$extra WHERE id=?");
         if (!$stmt) throw new RuntimeException('Unable to prepare password change.');
         mysqli_stmt_bind_param($stmt, 'si', $hash, $id);
         if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Unable to change password.');
@@ -52,7 +52,7 @@ function auth_change_password($conn, string $role, int $id, string $current, str
 function auth_audit($conn, string $action, string $role, ?int $id): void {
     $ip = auth_peer_ip();
     $agent = preg_replace('/[^\x20-\x7e]/', '', substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255));
-    $stmt = mysqli_prepare($conn, 'INSERT INTO auth_audit_logs(action,role,user_id,ip_address,device_info) VALUES (?,?,?,?,?)');
+    $stmt = $conn->prepare('INSERT INTO auth_audit_logs(action,role,user_id,ip_address,device_info) VALUES (?,?,?,?,?)');
     if (!$stmt) throw new RuntimeException('Authentication audit migration is required.');
     mysqli_stmt_bind_param($stmt, 'ssiss', $action, $role, $id, $ip, $agent);
     if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Unable to record authentication event.');
@@ -97,7 +97,7 @@ function auth_web_guard($conn): void {
         $table = $role === 'admin' ? 'admin' : 'users';
         $id = (int)($_SESSION[$role === 'admin' ? 'admin_id' : 'user_id'] ?? 0);
         $status = $role === 'admin' ? '' : ',status';
-        $rows = mysqli_query($conn, "SELECT password$status FROM $table WHERE id=$id");
+        $rows = $conn->query("SELECT password$status FROM $table WHERE id=$id");
         $account = $rows ? mysqli_fetch_assoc($rows) : null;
         $sessionWorkspace = $_SESSION['workspace_slug'] ?? null;
         if (!is_string($sessionWorkspace) || !hash_equals(TenantConnectionManager::workspaceSlug(), $sessionWorkspace) ||

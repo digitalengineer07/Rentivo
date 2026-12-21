@@ -51,7 +51,7 @@ try {
 
     // Try to get the latest electricity bill reading for this room
     $q_elec = "SELECT e.current_reading FROM electricity e JOIN users u ON e.user_id = u.id WHERE u.room_no = ? ORDER BY e.id DESC LIMIT 1";
-    $stmt_e = mysqli_prepare($conn, $q_elec);
+    $stmt_e = $conn->prepare($q_elec);
     mysqli_stmt_bind_param($stmt_e, "s", $room_no);
     mysqli_stmt_execute($stmt_e);
     $res_e = mysqli_stmt_get_result($stmt_e);
@@ -63,7 +63,7 @@ try {
     } else {
         // Fallback: check if the previous renter of this room had a base_reading
         $q_user = "SELECT base_reading FROM users WHERE room_no = ? ORDER BY id DESC LIMIT 1";
-        $stmt_u = mysqli_prepare($conn, $q_user);
+        $stmt_u = $conn->prepare($q_user);
         mysqli_stmt_bind_param($stmt_u, "s", $room_no);
         mysqli_stmt_execute($stmt_u);
         $res_u = mysqli_stmt_get_result($stmt_u);

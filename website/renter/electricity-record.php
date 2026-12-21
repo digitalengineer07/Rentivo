@@ -11,7 +11,7 @@ if (!isset($_SESSION['user_id'])) {
 $user_id = $_SESSION['user_id'];
 
 // Get user info
-$stmt = mysqli_prepare($conn, "SELECT name, email, room_no, profile_pic FROM users WHERE id = ?");
+$stmt = $conn->prepare("SELECT name, email, room_no, profile_pic FROM users WHERE id = ?");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $user_res = mysqli_stmt_get_result($stmt);
@@ -26,21 +26,21 @@ $current_year = date("Y");
 
 // Query 1: Total Units (This Year)
 $q_total_units = "SELECT SUM(units_consumed) as total FROM electricity WHERE user_id = $user_id AND month LIKE '%$current_year'";
-$res_total_units = mysqli_query($conn, $q_total_units);
+$res_total_units = $conn->query($q_total_units);
 $total_units = mysqli_fetch_assoc($res_total_units)['total'] ?? 0;
 
 // Query 2: Amount Paid (This Year)
 $q_amount_paid = "SELECT SUM(amount) as total FROM electricity WHERE user_id = $user_id AND status = 'Paid' AND month LIKE '%$current_year'";
-$res_amount_paid = mysqli_query($conn, $q_amount_paid);
+$res_amount_paid = $conn->query($q_amount_paid);
 $amount_paid = mysqli_fetch_assoc($res_amount_paid)['total'] ?? 0;
 
 // Query 3: Pending Amount
 $q_pending = "SELECT SUM(amount) as total FROM electricity WHERE user_id = $user_id AND status = 'Due'";
-$res_pending = mysqli_query($conn, $q_pending);
+$res_pending = $conn->query($q_pending);
 $pending_amount = mysqli_fetch_assoc($res_pending)['total'] ?? 0;
 
   // Fetch all electricity records with total paid amounts
-  $records_q = mysqli_query($conn, "SELECT e.*, (SELECT SUM(paid_amount - IF(adjustment_type = 'extra', adjustment_amount, 0)) FROM payments WHERE bill_type IN ('electricity', 'elec_rent') AND bill_id = e.id) as total_paid FROM electricity e WHERE user_id = $user_id ORDER BY e.id DESC");
+  $records_q = $conn->query("SELECT e.*, (SELECT SUM(paid_amount - IF(adjustment_type = 'extra', adjustment_amount, 0)) FROM payments WHERE bill_type IN ('electricity', 'elec_rent') AND bill_id = e.id) as total_paid FROM electricity e WHERE user_id = $user_id ORDER BY e.id DESC");
   $electricity_records = [];
   while($row = mysqli_fetch_assoc($records_q)) {
       $r = (float)($row['rent_amount'] ?? 0);

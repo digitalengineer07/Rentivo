@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_FILES['agreement_file']) && $_FILES['agreement_file']['error'] === UPLOAD_ERR_OK) {
         try {
             $full_path_for_db = SecureDocumentAccess::upload($conn,$user_id,'agreements',$_FILES['agreement_file'],true,200);
-            $stmt = mysqli_prepare($conn, "UPDATE users SET agreement_document = ?, agreement_upload_date = NOW(), agreement_expiry_date = ? WHERE id = ?");
+            $stmt = $conn->prepare("UPDATE users SET agreement_document = ?, agreement_upload_date = NOW(), agreement_expiry_date = ? WHERE id = ?");
             mysqli_stmt_bind_param($stmt, "ssi", $full_path_for_db, $expiry_date, $user_id);
             if (!mysqli_stmt_execute($stmt) || !mysqli_stmt_affected_rows($stmt)) throw new RuntimeException('Document update failed.');
             mysqli_stmt_close($stmt);

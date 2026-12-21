@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = "Username and Name are required.";
         } else {
             // Check if username already exists
-            $check = mysqli_prepare($conn, "SELECT id FROM users WHERE username = ?");
+            $check = $conn->prepare("SELECT id FROM users WHERE username = ?");
             mysqli_stmt_bind_param($check, "s", $username);
             mysqli_stmt_execute($check);
             mysqli_stmt_store_result($check);
@@ -83,14 +83,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $parking = trim($_POST['parking'] ?? '');
                 
                 // Check if onboarding_completed column exists
-                $check_col = mysqli_query($conn, "SHOW COLUMNS FROM users LIKE 'onboarding_completed'");
+                $check_col = $conn->query("SHOW COLUMNS FROM users LIKE 'onboarding_completed'");
                 if (mysqli_num_rows($check_col) == 0) {
-                    mysqli_query($conn, "ALTER TABLE users ADD COLUMN onboarding_completed TINYINT(1) DEFAULT 0");
+                    $conn->query("ALTER TABLE users ADD COLUMN onboarding_completed TINYINT(1) DEFAULT 0");
                 }
 
                 try {
                 accounting_query($conn, 'START TRANSACTION');
-                $stmt = mysqli_prepare($conn, "INSERT INTO users (username, password, name, room_no, phone, email, base_reading, advance_payment, security_deposit, advance_updated_at, fixed_rent, fixed_maintenance, rent_maint_updated_at, rent_maint_updated_by, must_change_password, joining_date, block, floor, parking, onboarding_completed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, ?, NOW(), ?, 1, ?, ?, ?, ?, ?)");
+                $stmt = $conn->prepare("INSERT INTO users (username, password, name, room_no, phone, email, base_reading, advance_payment, security_deposit, advance_updated_at, fixed_rent, fixed_maintenance, rent_maint_updated_at, rent_maint_updated_by, must_change_password, joining_date, block, floor, parking, onboarding_completed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, ?, NOW(), ?, 1, ?, ?, ?, ?, ?)");
                 $admin_id = $_SESSION['admin_id'] ?? 1; // Basic fallback if admin_id is not set
                 $zero_advance = '0.00'; // Accounting posts any eligible joining credit separately.
                 mysqli_stmt_bind_param($stmt, "ssssssissssissssi", $username, $hashed, $name, $room_no, $phone, $email, $base_reading, $zero_advance, $security_deposit, $fixed_rent, $fixed_maintenance, $admin_id, $joining_date, $block, $floor, $parking, $onboarding_completed);

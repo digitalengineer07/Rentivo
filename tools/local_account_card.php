@@ -2,8 +2,11 @@
 if (!defined('LOCAL_ACCOUNT_PORTAL')) { http_response_code(404); exit; }
 $mode = $_GET['mode'] ?? '';
 $details = in_array($mode,['details','unmatched','duplicate-contact','join-unavailable'],true) && ($_SESSION['join_expiry'] ?? 0)>time();
-$resident = in_array($mode,['resident','joined','resident-login'],true) || $details;
+$recovery = in_array($mode,['recover','recover-verify','recover-password'],true);
+$resident = in_array($mode,['resident','joined','resident-login'],true) || $details || ($_GET['role'] ?? '')==='resident' || ($recovery && ($_SESSION['recovery_role'] ?? '')==='resident');
 if ($mode === 'failed') $error = 'Check your email, password and account type.';
+if ($mode === 'locked') $error = 'Too many sign-in attempts. Please wait up to 15 minutes or reset your password.';
+if ($mode === 'reset-failed') $error = 'Password reset could not be completed. Request a new code.';
 if ($mode === 'unmatched') $error = 'Check your full name, flat number, password and landlord code, then try again.';
 if ($mode === 'duplicate-contact') $error = 'This email or phone number is already registered. Sign in or contact your landlord if you have an existing resident profile.';
 if ($mode === 'join-unavailable') $error = 'Resident registration is temporarily unavailable. Please try again.';
@@ -27,9 +30,11 @@ $home = $directory ? '/' : htmlspecialchars(getenv('RMS_WORKSPACE_DIRECTORY_URL'
 <a href="<?= $home ?>sign-in.php?mode=create" <?= $create ? 'class="entry-mode-active" aria-current="page"' : '' ?>>Create Account</a>
 </nav>
 <div class="entry-heading">
-<h2 id="ttl"><?= $created ? 'Workspace ready' : ($verify ? 'Verify your email' : ($details ? 'Connect your flat' : (!$directory ? 'Your property' : ($create ? 'Create account' : 'Welcome back')))) ?></h2>
+<h2 id="ttl"><?= $recovery ? 'Reset your password' : ($created ? 'Workspace ready' : ($verify ? 'Verify your email' : ($details ? 'Connect your flat' : (!$directory ? 'Your property' : ($create ? 'Create account' : 'Welcome back'))))) ?></h2>
 <p class="sub"><?php
 if ($created) echo 'Share this landlord code with your residents.';
+elseif ($recovery) echo 'Use your registered email to securely reset your password.';
+elseif ($mode === 'reset-complete') echo 'Password updated. Sign in with your new password.';
 elseif ($verify) echo $outbox ? 'Read the six-digit code in your local outbox. No email was sent.' : 'Enter the six-digit code sent to your email within 10 minutes.';
 elseif ($details) echo 'Enter your details and your landlord code to create your resident account.';
 elseif (!$directory) echo 'Complete your landlord profile and set your password.';
@@ -46,7 +51,7 @@ else echo 'Sign in with your email and password.';
 <?php elseif (!$directory && empty($_SESSION['activation'])): ?>
 <a class="cta" href="<?= $home ?>sign-in.php?mode=create">Verify your email first</a>
 <?php else: ?>
-<?php if ($directory && !$details && !$verify): ?>
+<?php if ($directory && !$details && !$verify && !$recovery): ?>
 <nav class="entry-mode" aria-label="Account type">
 <a href="?mode=<?= $create ? 'create' : 'login' ?>" <?= !$resident ? 'class="entry-mode-active" aria-current="page"' : '' ?>>Landlord</a>
 <a href="?mode=<?= $create ? 'resident' : 'resident-login' ?>" <?= $resident ? 'class="entry-mode-active" aria-current="page"' : '' ?>>Resident</a>
@@ -56,7 +61,21 @@ else echo 'Sign in with your email and password.';
 <input type="hidden" name="portal" value="1">
 <input type="hidden" name="role" value="<?= $resident ? 'resident' : 'admin' ?>">
 <input type="hidden" name="csrf" value="<?= $_SESSION['signup_csrf'] ?>">
-<?php if ($verify): ?>
+<?php if ($recovery): ?>
+<?php if ($mode==='recover-verify' && isset($_SESSION['recovery_challenge'])): ?>
+<label>Verification code<input name="otp" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required></label>
+<button class="cta" name="recover_verify">Verify email</button>
+<p class="terms"><?= ($_SESSION['recovery_delivery'] ?? '')==='outbox' ? 'Read the local test outbox.' : 'Check your email for the six-digit code.' ?></p>
+<?php elseif ($mode==='recover-password' && ($_SESSION['recovery_verified_until'] ?? 0)>time()): ?>
+<label>New password<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
+<label>Confirm password<input name="confirm_password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
+<button class="cta" name="recover_password">Reset password</button>
+<?php else: ?>
+<label>Registered email<input name="email" type="email" autocomplete="email" required></label>
+<button class="cta" name="recover">Send recovery code</button>
+<?php endif; ?>
+<p class="terms"><a href="?mode=<?= $resident ? 'resident-login' : 'login' ?>">Back to sign in</a></p>
+<?php elseif ($verify): ?>
 <label for="otp">Verification code</label>
 <div class="in"><input id="otp" name="otp" placeholder="6-digit code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" required></div>
 <button class="cta" name="verify">Verify email</button>
@@ -124,6 +143,7 @@ else echo 'Sign in with your email and password.';
 <label for="password">Password</label>
 <div class="in"><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password"></div>
 <button class="cta" name="login">Sign In</button>
+<p class="terms"><a href="?mode=recover&amp;role=<?= $resident ? 'resident' : 'admin' ?>">Forgot password?</a></p>
 <?php endif; ?>
 <?php endif; ?>
 </form>

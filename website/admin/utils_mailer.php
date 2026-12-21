@@ -179,7 +179,7 @@ function send_payment_reminder_email($to_email, $renter_name, $overdue_bills, $a
  * Logs a reminder event in the database.
  */
 function log_reminder($conn, $user_id, $bill_id, $bill_type, $month, $type = 'Auto', $status = 'Sent') {
-    $stmt = mysqli_prepare($conn, "INSERT INTO payment_reminders (user_id, bill_id, bill_type, month, remind_type, status) VALUES (?, ?, ?, ?, ?, ?)");
+    $stmt = $conn->prepare("INSERT INTO payment_reminders (user_id, bill_id, bill_type, month, remind_type, status) VALUES (?, ?, ?, ?, ?, ?)");
     mysqli_stmt_bind_param($stmt, "iissss", $user_id, $bill_id, $bill_type, $month, $type, $status);
     mysqli_stmt_execute($stmt);
     mysqli_stmt_close($stmt);

@@ -43,71 +43,136 @@ def write_json(path, value):
     temp.replace(path)
 
 
-def provision(index, env):
-    name = "renter" if index == 1 else f"renter_dev_{index}"
-    path = PRIVATE / f"{name}.json"
+def install_tables(index, ddl):
+    prefix = f"w{index}_"
+    scoped = re.sub(rb"(CREATE TABLE |REFERENCES |CONSTRAINT )`", lambda m: m[0]+prefix.encode(), ddl)
+    subprocess.run([MYSQL/"mysql.exe", *LOCAL, "rentivo"],input=scoped,check=True)
+
+
+def migrate():
+    # One-time copy only. Never reuse an existing target or write to the sources.
+    if sql("SHOW DATABASES LIKE 'rentivo'") or list(PRIVATE.glob("renter_dev_*.json")):
+        raise RuntimeError("Existing target or additional legacy slots require review")
+    PRIVATE.mkdir(parents=True,exist_ok=True)
+    backup = PRIVATE/"backups"/f"rentivo-{time.time_ns()}"
+    backup.mkdir(parents=True)
+    identity = bool(sql("SHOW DATABASES LIKE 'maliksync_dev_identity'"))
+    for source in ['renter'] + (['maliksync_dev_identity'] if identity else []):
+        subprocess.run([MYSQL/"mysqldump.exe", *LOCAL, "--single-transaction", "--hex-blob",
+                        "--result-file="+str(backup/(source+'.sql')), source],check=True)
+    ddl = schema("renter")
+    if identity and sql("SHOW TABLES FROM maliksync_dev_identity") != "contacts":
+        raise RuntimeError("Unexpected identity schema")
+    for filename in ("directory.sqlite", "routes.sqlite"):
+        if (PRIVATE/filename).exists():
+            with sqlite3.connect(PRIVATE/filename) as src, sqlite3.connect(backup/filename) as dst:
+                src.backup(dst)
+    sql("""CREATE DATABASE rentivo CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+        CREATE TABLE rentivo.contacts(owner_key VARCHAR(96) CHARACTER SET ascii PRIMARY KEY,
+            email_key BINARY(32) UNIQUE, phone_key BINARY(32) UNIQUE) ENGINE=InnoDB""")
+    install_tables(1,ddl)
+    pairs = [('renter', t, 'w1_'+t) for t in sql("SHOW TABLES FROM renter").split()]
+    if identity:
+        pairs.append(('maliksync_dev_identity','contacts','contacts'))
+    statements = ["SET FOREIGN_KEY_CHECKS=0; SET sql_mode='NO_AUTO_VALUE_ON_ZERO'; START TRANSACTION;"]
+    for db, table, dest in pairs:
+        cols = sql(f"""SELECT column_name FROM information_schema.columns WHERE table_schema='{db}'
+            AND table_name='{table}' AND is_generated='NEVER' ORDER BY ordinal_position""").split()
+        fields = ','.join(f"`{c}`" for c in cols)
+        statements.append(f"INSERT INTO rentivo.{dest} ({fields}) SELECT {fields} FROM {db}.{table};")
+    sql(" ".join(statements)+" COMMIT;")
+    counters = sql("""SELECT table_name,auto_increment FROM information_schema.tables
+        WHERE table_schema='renter' AND auto_increment IS NOT NULL""").split()
+    for table, value in zip(counters[::2], counters[1::2]):
+        sql(f"ALTER TABLE rentivo.w1_{table} AUTO_INCREMENT={int(value)}")
+    for db, table, dest in pairs:
+        checks = sql(f"CHECKSUM TABLE {db}.{table}, rentivo.{dest} EXTENDED").split()
+        if len(checks)!=4 or checks[1]=='NULL' or checks[1]!=checks[3]:
+            raise RuntimeError("Checksum mismatch: "+table)
+    (PRIVATE/'rentivo-schema.sql').write_bytes(ddl)
+    print("Verified",len(pairs),"table checksums. Backup:",backup)
+
+
+def service_account():
+    path = PRIVATE / 'backend.json'
     if not path.exists():
-        if index > 1:
-            sql(f"CREATE DATABASE {name} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
-            subprocess.run([MYSQL / "mysql.exe", *LOCAL, name], input=schema("renter"), check=True)
-        if any(sql(f"SELECT COUNT(*) FROM {name}.{table}") != "0" for table in ("users", "payments", "admin")):
-            raise RuntimeError(f"Refusing to claim a populated schema {name}.")
-        user = "maliksync_" + secrets.token_hex(6)
-        password = secrets.token_hex(24)
-        sql(f"CREATE USER '{user}'@'127.0.0.1' IDENTIFIED BY '{password}'")
-        write_json(path, dict(user=user, password=password, activation=secrets.token_hex(24),
-                              publish=secrets.token_hex(32), signing=secrets.token_hex(32)))
+        write_json(path, dict(user='rentivo_app_'+secrets.token_hex(6), password=secrets.token_hex(24)))
+    service = json.loads(path.read_text())
+    user, password = service['user'], service['password']
+    if not re.fullmatch('rentivo_app_[a-f0-9]{12}',user) or not re.fullmatch('[a-f0-9]{48}',password):
+        raise ValueError('Invalid backend configuration')
+    if not sql("SHOW COLUMNS FROM rentivo.tenants LIKE 'context_hash'"):
+        backup = PRIVATE/'backups'/f'pre-service-{time.time_ns()}.sql'
+        subprocess.run([MYSQL/'mysqldump.exe',*LOCAL,'--single-transaction','--hex-blob',
+                        '--routines','--result-file='+str(backup),'rentivo'],check=True)
+        print('Backup', backup,flush=True)
+        sql("ALTER TABLE rentivo.tenants ADD context_hash BINARY(32) UNIQUE")
+    account = f"'{user}'@'127.0.0.1'"
+    sql(f"""USE rentivo;
+        CREATE USER IF NOT EXISTS {account} IDENTIFIED BY '{password}';
+        CREATE OR REPLACE FUNCTION active_tenant() RETURNS INT UNSIGNED READS SQL DATA SQL SECURITY DEFINER
+          RETURN (SELECT tenant_id FROM tenants WHERE context_hash=UNHEX(SHA2(@rentivo_context,256))
+              AND SUBSTRING_INDEX(USER(),'@',1)='{user}');
+        GRANT SELECT ON rentivo.active_workspace TO {account};""")
+    tables = re.findall(r"CREATE TABLE `([a-z0-9_]+)`",(PRIVATE/'rentivo-schema.sql').read_text())
+    sql(" ".join(f"GRANT SELECT,INSERT,UPDATE,DELETE ON rentivo.`{table}` TO {account};" for table in tables))
+    return service
+
+
+def provision(index, registered):
+    path = PRIVATE / f"rentivo-{index}.json"
+    if not path.exists():
+        if index==1 and sql('SELECT COUNT(*) FROM rentivo.shared_admin')!='0':
+            raise RuntimeError('Missing original workspace configuration')
+        write_json(path,dict(activation=secrets.token_hex(24),publish=secrets.token_hex(32),
+                             signing=secrets.token_hex(32)))
     cfg = json.loads(path.read_text())
-    user = cfg["user"]
-    if not re.fullmatch(r"maliksync_[a-f0-9]{12}", user):
-        raise ValueError("Invalid development user")
-    sql(f"""CREATE TABLE IF NOT EXISTS {name}.landlord_profiles (
-        admin_id INT PRIMARY KEY, email VARCHAR(254) NOT NULL UNIQUE, full_name VARCHAR(100) NOT NULL,
-        phone VARCHAR(16) NOT NULL, birth_date DATE NOT NULL, property_id INT NOT NULL,
-        location VARCHAR(180) NOT NULL, floors INT NOT NULL, resident_count INT NOT NULL
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4""")
-    registry = PRIVATE / "directory.sqlite"
-    email = None
-    if registry.exists():
-        with sqlite3.connect(registry) as directory:
-            row = directory.execute("SELECT email FROM provisioning WHERE slot=?", (index,)).fetchone()
-            email = row[0] if row else None
-    local_identity.install(sql, name, email)
-    grant_name = name.replace("_", r"\_")
-    for table in ("payments", "accounting_events", "accounting_receipts", "accounting_reversals"):
-        for op in ("UPDATE", "DELETE"):
-            sql(f"USE {name}; CREATE TRIGGER IF NOT EXISTS protect_{table}_{op.lower()} BEFORE {op} "
-                f"ON {table} FOR EACH ROW SIGNAL SQLSTATE '45000' "
-                "SET MESSAGE_TEXT='Accounting records are append-only; use a reversal'")
-    sql(f"GRANT SELECT,INSERT,UPDATE,DELETE ON `{grant_name}`.* TO '{user}'@'127.0.0.1'")
-    if not sql(f"SHOW TABLES FROM {name} LIKE 'tenancy_settlements'"):
-        backup = PRIVATE / f"{name}-{time.time_ns()}.sql"
-        subprocess.run([MYSQL / "mysqldump.exe", *LOCAL, "--single-transaction", "--result-file="+str(backup), name], check=True)
-        subprocess.run([PHP, "migrations/20261203_tenancies.php", "--database="+name, "--backup="+str(backup)],
-                       check=True, env=dict(env, RMS_DB_USER="root", RMS_DB_PASSWORD="", RMS_DB_NAME=name))
-    return dict(env, RMS_WORKSPACE=f"dev-{index}", RMS_DB_NAME=name, RMS_DB_USER=user,
-                RMS_DB_PASSWORD=cfg["password"], RMS_WORKSPACE_PUBLISH_KEY=cfg["publish"],
+    if 'context' not in cfg:
+        cfg['context'] = secrets.token_hex(32)
+        cfg['expires'] = int(time.time())+86400
+        write_json(path,cfg)
+    key = digest(cfg['context'])
+    if index not in registered:
+        sql(f"""INSERT IGNORE INTO rentivo.tenants(tenant_id,db_user,context_hash)
+                VALUES({index},'dev-{index}',UNHEX('{key}'));
+                UPDATE rentivo.tenants SET context_hash=UNHEX('{key}') WHERE tenant_id={index} AND context_hash IS NULL;""")
+        registered[index] = sql(f"SELECT LOWER(HEX(context_hash)) FROM rentivo.tenants WHERE tenant_id={index}")
+    if registered[index] != key:
+        raise RuntimeError('Workspace context mismatch')
+    if 'user' in cfg:
+        legacy = cfg['user']
+        if not re.fullmatch('maliksync_[a-f0-9]{12}',legacy):
+            raise RuntimeError('Unexpected former workspace account')
+        sql(f"ALTER USER '{legacy}'@'127.0.0.1' ACCOUNT LOCK")
+        del cfg['user'], cfg['password']
+        write_json(path,cfg)
+    return dict(RMS_WORKSPACE=f"dev-{index}", RMS_APP_URL=f"http://127.0.0.1:{BASE_PORT}/t/{index}",
                 RMS_WORKSPACE_ACTIVATION_HASH=digest(cfg["activation"]), RMS_LOCAL_ACTIVATION=cfg["activation"],
-                RMS_WORKSPACE_ACTIVATION_EXPIRES_AT=str(int(time.time()) + 86400),
-                RMS_WORKSPACE_DIRECTORY_URL=f"http://127.0.0.1:{BASE_PORT}", RMS_APP_URL=f"http://127.0.0.1:{BASE_PORT+index}",
-                RMS_PAYMENT_SECRET=cfg["signing"], RMS_UPI_PAYEE=f"development{index}@invalid",
-                RMS_LOCAL_PAYEE_FILE=str(PRIVATE / f"payee-{index}.json"), RMS_PROPERTY_NAME=f"Local workspace {index}")
+                RMS_WORKSPACE_ACTIVATION_EXPIRES_AT=str(cfg['expires']), RMS_WORKSPACE_PUBLISH_KEY=cfg["publish"])
 
 
 def main(stop=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument("--workspaces", type=int, default=2, choices=range(1, 21))
+    parser.add_argument("--workspaces", type=int, default=1, choices=range(1, 10001), metavar="COUNT")
     parser.add_argument("--prepare-only", action="store_true")
+    parser.add_argument("--migrate-rentivo", action="store_true")
     args = parser.parse_args()
+    if args.migrate_rentivo:
+        migrate()
     PRIVATE.mkdir(parents=True, exist_ok=True)
     uploads = PRIVATE / "uploads"
     uploads.mkdir(exist_ok=True)
     env = {k:v for k,v in os.environ.items() if not k.startswith("RMS_")}
     env.update(RMS_DB_HOST="127.0.0.1", RMS_DB_PORT=LOCAL[2].split("=")[1], RMS_ENV="development",
                RMS_DIRECTORY_ALLOW_HTTP="1", RMS_UPLOAD_DIR=str(uploads))
-    existing = [int(p.stem.split("_")[-1]) for p in PRIVATE.glob("renter_dev_*.json")]
+    service = service_account()
+    env.update(RMS_DB_USER=service['user'], RMS_DB_PASSWORD=service['password'], RMS_DB_NAME='rentivo',
+               RMS_LOCAL_SHARED=str(PRIVATE))
+    existing = [int(p.stem.split("-")[-1]) for p in PRIVATE.glob("rentivo-*.json")]
     count = max([args.workspaces, *existing])
-    configs = [provision(i, env) for i in range(1, count+1)]
+    rows = sql("SELECT tenant_id,LOWER(HEX(context_hash)) FROM rentivo.tenants WHERE context_hash IS NOT NULL")
+    registered = {int(row.split()[0]):row.split()[1] for row in rows.splitlines() if row.strip()}
+    configs = [provision(i, registered) for i in range(1, count+1)]
     manifest = PRIVATE / "manifest.json"
     registry = PRIVATE / "directory.sqlite"
     registry.touch()
@@ -152,8 +217,7 @@ def main(stop=None):
         raise RuntimeError("Development server did not start")
 
     try:
-        for i, config in enumerate([directory, *configs]):
-            start(i, config)
+        start(0, directory)
         print("Open", directory["RMS_APP_URL"], flush=True)
         while all(p.poll() is None for p in servers) and not (stop and stop.is_set()):
             job = db.execute("SELECT email,slot,challenge FROM provisioning WHERE ready=0 ORDER BY verified LIMIT 1").fetchone()
@@ -173,8 +237,7 @@ def main(stop=None):
                 slot = next(i for i in range(1,len(configs)+2) if i not in reserved and f"dev-{i}" not in taken and
                             (i>len(configs) or int(configs[i-1]["RMS_WORKSPACE_ACTIVATION_EXPIRES_AT"])>time.time()+900))
             if slot > len(configs):
-                config = provision(slot,env)
-                start(slot,config)
+                config = provision(slot,registered)
                 configs.append(config)
                 publish()
             with db:

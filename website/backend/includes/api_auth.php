@@ -16,7 +16,7 @@ function api_issue_token($conn, int $id, string $role, string $passwordHash): st
     $token = api_workspace_prefix() . bin2hex(random_bytes(32));
     $hash = hash('sha256', $token);
     $fingerprint = hash('sha256', $passwordHash);
-    $stmt = mysqli_prepare($conn, 'INSERT INTO api_sessions(token_hash,account_id,role,password_fingerprint,expires_at) VALUES(?,?,?,?,DATE_ADD(NOW(),INTERVAL 20 MINUTE))');
+    $stmt = $conn->prepare('INSERT INTO api_sessions(token_hash,account_id,role,password_fingerprint,expires_at) VALUES(?,?,?,?,DATE_ADD(NOW(),INTERVAL 20 MINUTE))');
     if (!$stmt) throw new RuntimeException('Authentication migration required.');
     mysqli_stmt_bind_param($stmt, 'siss', $hash, $id, $role, $fingerprint);
     if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Unable to establish session.');
@@ -31,7 +31,7 @@ function api_issue_session($conn, int $id, string $role, string $passwordHash, ?
         $accessHash = hash('sha256', $token);
         $fingerprint = hash('sha256', $passwordHash);
         $family ??= $hash;
-        $stmt = mysqli_prepare($conn, 'INSERT INTO auth_refresh_sessions(refresh_hash,access_hash,account_id,role,password_fingerprint,family_id,expires_at)
+        $stmt = $conn->prepare('INSERT INTO auth_refresh_sessions(refresh_hash,access_hash,account_id,role,password_fingerprint,family_id,expires_at)
             VALUES(?,?,?,?,?,?,COALESCE(?,DATE_ADD(NOW(),INTERVAL 30 DAY)))');
         if (!$stmt) throw new RuntimeException('Authentication migration required.');
         mysqli_stmt_bind_param($stmt, 'ssissss', $hash, $accessHash, $id, $role, $fingerprint, $family, $expiry);
@@ -81,7 +81,7 @@ function api_rotate_session($conn, string $refresh): ?array {
 function api_validate_token($conn, string $token, ?string $role = null): ?array {
     if (!preg_match('/^' . preg_quote(api_workspace_prefix(), '/') . '[a-f0-9]{64}$/D', $token)) return null;
     $hash = hash('sha256', $token);
-    $stmt = mysqli_prepare($conn, 'SELECT account_id,role,password_fingerprint FROM api_sessions WHERE token_hash=? AND expires_at>NOW() AND revoked_at IS NULL');
+    $stmt = $conn->prepare('SELECT account_id,role,password_fingerprint FROM api_sessions WHERE token_hash=? AND expires_at>NOW() AND revoked_at IS NULL');
     if (!$stmt) return null;
     mysqli_stmt_bind_param($stmt, 's', $hash);
     mysqli_stmt_execute($stmt);
@@ -89,7 +89,7 @@ function api_validate_token($conn, string $token, ?string $role = null): ?array 
     if (!$session || ($role !== null && $session['role'] !== $role)) return null;
     $table = $session['role'] === 'admin' ? 'admin' : 'users';
     $id = (int)$session['account_id'];
-    $result = mysqli_query($conn, "SELECT * FROM $table WHERE id=$id");
+    $result = $conn->query("SELECT * FROM $table WHERE id=$id");
     $account = $result ? mysqli_fetch_assoc($result) : null;
     if (!$account || !hash_equals($session['password_fingerprint'], hash('sha256', $account['password']))) return null;
     if ($table === 'users' && ($account['status'] ?? 'active') !== 'active') return null;

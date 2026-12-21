@@ -294,17 +294,17 @@
                     <?php 
                     $pb_raw = [];
                     // Fetch accurate pending dues from rent
-                    $qR = mysqli_query($conn, "SELECT id, month, due_date, rent_amount as total_amount FROM rent WHERE user_id=$user_id AND status IN ('Due', 'Partial')");
+                    $qR = $conn->query("SELECT id, month, due_date, rent_amount as total_amount FROM rent WHERE user_id=$user_id AND status IN ('Due', 'Partial')");
                     while ($r = mysqli_fetch_assoc($qR)) {
-                        $qPaid = mysqli_query($conn, "SELECT SUM(paid_amount - IF(adjustment_type = 'extra', adjustment_amount, 0)) as tp FROM payments WHERE bill_type='rent' AND bill_id={$r['id']}");
+                        $qPaid = $conn->query("SELECT SUM(paid_amount - IF(adjustment_type = 'extra', adjustment_amount, 0)) as tp FROM payments WHERE bill_type='rent' AND bill_id={$r['id']}");
                         $paid = (float)(mysqli_fetch_assoc($qPaid)['tp'] ?? 0);
                         $due = max(0, (float)$r['total_amount'] - $paid);
                         if ($due > 0) $pb_raw[] = ['month' => $r['month'], 'due_date' => $r['due_date'], 'due' => $due];
                     }
                     // Fetch accurate pending dues from electricity (unified)
-                    $qE = mysqli_query($conn, "SELECT id, month, due_date, total_amount FROM electricity WHERE user_id=$user_id AND status IN ('Due', 'Partial')");
+                    $qE = $conn->query("SELECT id, month, due_date, total_amount FROM electricity WHERE user_id=$user_id AND status IN ('Due', 'Partial')");
                     while ($r = mysqli_fetch_assoc($qE)) {
-                        $qPaid = mysqli_query($conn, "SELECT SUM(paid_amount - IF(adjustment_type = 'extra', adjustment_amount, 0)) as tp FROM payments WHERE bill_type IN ('electricity', 'elec_rent') AND bill_id={$r['id']}");
+                        $qPaid = $conn->query("SELECT SUM(paid_amount - IF(adjustment_type = 'extra', adjustment_amount, 0)) as tp FROM payments WHERE bill_type IN ('electricity', 'elec_rent') AND bill_id={$r['id']}");
                         $paid = (float)(mysqli_fetch_assoc($qPaid)['tp'] ?? 0);
                         $due = max(0, (float)$r['total_amount'] - $paid);
                         if ($due > 0) $pb_raw[] = ['month' => $r['month'], 'due_date' => $r['due_date'], 'due' => $due];
@@ -400,7 +400,7 @@
                 </div>
                 <div class="transaction-list" style="overflow-y: auto; max-height: 250px;">
                     <?php 
-                    $payments_recent_q = mysqli_query($conn, "SELECT id, bill_type, month, paid_amount as amount, payment_date, 'Paid' as status, sys_tx_id, verification_hash FROM payments WHERE user_id = $user_id ORDER BY id DESC LIMIT 5");
+                    $payments_recent_q = $conn->query("SELECT id, bill_type, month, paid_amount as amount, payment_date, 'Paid' as status, sys_tx_id, verification_hash FROM payments WHERE user_id = $user_id ORDER BY id DESC LIMIT 5");
                     $display_tx = [];
                     while($pt = mysqli_fetch_assoc($payments_recent_q)) {
                         $display_tx[] = $pt;

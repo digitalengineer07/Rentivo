@@ -145,3 +145,21 @@ The repository-level `migrations/`, `tools/` and `tests/` directories are CLI-on
 - **Developer:** Nikhil ([@digitalengineer07](https://github.com/digitalengineer07))
 - **Property:** Madhav Kunj Estate, Patna, Bihar.
 - **Repository:** [Premium-Property-Management-System](https://github.com/digitalengineer07/Premium-Property-Management-System)
+
+## Local Rentivo portal (Windows XAMPP)
+
+Start MariaDB, then run `python -B tools/local_landlords.py` from the repository root.
+Use [the local portal](http://127.0.0.1:8790/sign-in.php) for both roles.
+One PHP server at port 8790 handles the directory and all /t/{slot}/ routes.
+Web and mobile users start at the directory. Reopen sign-in after moving from
+the previous workspace ports. A single restricted application login uses MariaDB
+views filtered by active_tenant(). The router loads a private per-workspace key
+and PHP binds it to each fresh database connection. Authorization still requires
+a workspace-bound session or token. Keep backend.json and rentivo-*.json private.
+The local Python supervisor uses administrative access for setup and provisioning.
+The w1_ tables are historical snapshots. Back up routines, triggers, data and the private
+MalikSync development folder together. Update views alongside future schema changes.
+
+For an offline upgrade from a single prefixed workspace run python -B tools/shared_rentivo.py
+once before starting the launcher. The converter backs up Rentivo and compares each table
+before revoking legacy access.

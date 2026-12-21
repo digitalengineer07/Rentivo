@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit('Reload the page and try again.');
     }
     // An invited resident must claim their account before using password recovery.
-    $enrollment = mysqli_query($conn, "SELECT 1 FROM information_schema.TABLES
+    $enrollment = $conn->query("SELECT 1 FROM information_schema.TABLES
         WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='resident_enrollment'");
     if (!$enrollment) {
         http_response_code(503);
@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($username === '') {
             $error = "Please enter your username.";
         } else {
-            $stmt = mysqli_prepare($conn, "SELECT id, name, email FROM users WHERE username = ?" . $claimedAccount);
+            $stmt = $conn->prepare("SELECT id, name, email FROM users WHERE username = ?" . $claimedAccount);
             mysqli_stmt_bind_param($stmt, "s", $username);
             mysqli_stmt_execute($stmt);
             $result = mysqli_stmt_get_result($stmt);
@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     try {
                         $otp = (string)random_int(100000, 999999);
                         $hash = password_hash($otp, PASSWORD_BCRYPT);
-                        $issue = mysqli_prepare($conn, "INSERT INTO resident_recovery_codes (resident_id,otp_hash,expires_at)
+                        $issue = $conn->prepare("INSERT INTO resident_recovery_codes (resident_id,otp_hash,expires_at)
                             VALUES (?,?,DATE_ADD(NOW(),INTERVAL 15 MINUTE))
                             ON DUPLICATE KEY UPDATE otp_hash=IF(expires_at<=NOW(),VALUES(otp_hash),otp_hash),
                             attempts=IF(expires_at<=NOW(),0,attempts),expires_at=IF(expires_at<=NOW(),VALUES(expires_at),expires_at)");
@@ -130,7 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $hashed_new = auth_new_password($new_password);
                 accounting_atomic($conn, function () use ($conn, $claimedAccount, $user_id, $hashed_new, $grant) {
                     auth_consume_recovery_grant($conn, $grant, $user_id);
-                    $update_stmt = mysqli_prepare($conn, "UPDATE users SET password=?,must_change_password=0 WHERE id=? AND status='active'" . $claimedAccount);
+                    $update_stmt = $conn->prepare("UPDATE users SET password=?,must_change_password=0 WHERE id=? AND status='active'" . $claimedAccount);
                     if (!$update_stmt) throw new RuntimeException('Unable to prepare password recovery.');
                     mysqli_stmt_bind_param($update_stmt, 'si', $hashed_new, $user_id);
                     if (!mysqli_stmt_execute($update_stmt) || mysqli_stmt_affected_rows($update_stmt) !== 1) {

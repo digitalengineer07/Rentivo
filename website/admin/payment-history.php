@@ -15,7 +15,7 @@ if ($id <= 0) {
 }
 
 // Fetch user details
-$stmt = mysqli_prepare($conn, "SELECT id, username, name, room_no FROM users WHERE id = ?");
+$stmt = $conn->prepare("SELECT id, username, name, room_no FROM users WHERE id = ?");
 if (!$stmt) {
     die("Database Query Failed!");
 }
@@ -36,7 +36,7 @@ $limit = 5;
 $offset = ($page - 1) * $limit;
 
 // Get total count and sum
-$count_stmt = mysqli_prepare($conn, "SELECT COUNT(*) as total, SUM(paid_amount) as total_paid FROM payments WHERE user_id = ?");
+$count_stmt = $conn->prepare("SELECT COUNT(*) as total, SUM(paid_amount) as total_paid FROM payments WHERE user_id = ?");
 mysqli_stmt_bind_param($count_stmt, "i", $id);
 mysqli_stmt_execute($count_stmt);
 $count_res = mysqli_stmt_get_result($count_stmt);
@@ -48,7 +48,7 @@ mysqli_stmt_close($count_stmt);
 $total_pages = ceil($total_transactions / $limit);
 
 /* Fetch detailed payment history log with LIMIT */
-$stmt = mysqli_prepare($conn, "SELECT p.*, 'Admin' as admin_name, e.status as elec_status, r.status as rent_status FROM payments p LEFT JOIN electricity e ON p.bill_id = e.id AND (p.bill_type = 'electricity' OR p.bill_type = 'elec_rent') LEFT JOIN rent r ON p.bill_id = r.id AND p.bill_type = 'rent' WHERE p.user_id = ? ORDER BY p.id DESC LIMIT ? OFFSET ?");
+$stmt = $conn->prepare("SELECT p.*, 'Admin' as admin_name, e.status as elec_status, r.status as rent_status FROM payments p LEFT JOIN electricity e ON p.bill_id = e.id AND (p.bill_type = 'electricity' OR p.bill_type = 'elec_rent') LEFT JOIN rent r ON p.bill_id = r.id AND p.bill_type = 'rent' WHERE p.user_id = ? ORDER BY p.id DESC LIMIT ? OFFSET ?");
 mysqli_stmt_bind_param($stmt, "iii", $id, $limit, $offset);
 mysqli_stmt_execute($stmt);
 $payment_res = mysqli_stmt_get_result($stmt);

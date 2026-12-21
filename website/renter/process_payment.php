@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_payment_notif'
             }
             $is_duplicate = false;
             if ($payment_method === 'UPI' && !empty($tr_id)) {
-                $check_stmt = mysqli_prepare($conn, "
+                $check_stmt = $conn->prepare("
                     SELECT id FROM payment_notifications WHERE transaction_id = ? AND status IN ('Pending','Approved')
                     UNION 
                     SELECT id FROM payments WHERE transaction_id = ?
@@ -98,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_payment_notif'
                 }
             } else if ($payment_method === 'Cash' || $payment_method === 'Bank Transfer') {
                 // Check for duplicate cash/bank applications within the last 5 minutes to prevent spam
-                $check_stmt = mysqli_prepare($conn, "SELECT id FROM payment_notifications WHERE user_id = ? AND amount = ? AND payment_method = ? AND status IN ('Pending','Approved') AND created_at >= NOW() - INTERVAL 5 MINUTE");
+                $check_stmt = $conn->prepare("SELECT id FROM payment_notifications WHERE user_id = ? AND amount = ? AND payment_method = ? AND status IN ('Pending','Approved') AND created_at >= NOW() - INTERVAL 5 MINUTE");
                 mysqli_stmt_bind_param($check_stmt, "iss", $user_id, $amt, $payment_method);
                 mysqli_stmt_execute($check_stmt);
                 $check_res = mysqli_stmt_get_result($check_stmt);
@@ -114,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_payment_notif'
             if (!$is_duplicate) {
                 if ($b_id > 0) {
                     // Specific bill check
-                    $chk_stmt = mysqli_prepare($conn, "SELECT status FROM payment_notifications WHERE user_id = ? AND bill_id = ? AND status = 'Pending'");
+                    $chk_stmt = $conn->prepare("SELECT status FROM payment_notifications WHERE user_id = ? AND bill_id = ? AND status = 'Pending'");
                     mysqli_stmt_bind_param($chk_stmt, "ii", $user_id, $b_id);
                     mysqli_stmt_execute($chk_stmt);
                     $res = mysqli_stmt_get_result($chk_stmt);
@@ -124,7 +124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_payment_notif'
                     }
                 } else if ($b_type === 'total') {
                     // Clear all dues check
-                    $chk_stmt = mysqli_prepare($conn, "SELECT status FROM payment_notifications WHERE user_id = ? AND bill_type = 'total' AND status = 'Pending'");
+                    $chk_stmt = $conn->prepare("SELECT status FROM payment_notifications WHERE user_id = ? AND bill_type = 'total' AND status = 'Pending'");
                     mysqli_stmt_bind_param($chk_stmt, "i", $user_id);
                     mysqli_stmt_execute($chk_stmt);
                     $res = mysqli_stmt_get_result($chk_stmt);
@@ -134,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_payment_notif'
                     }
                 } else if ($b_type === 'onboarding') {
                     // Onboarding payment check
-                    $chk_stmt = mysqli_prepare($conn, "SELECT status FROM payment_notifications WHERE user_id = ? AND bill_type = 'onboarding' AND status = 'Pending'");
+                    $chk_stmt = $conn->prepare("SELECT status FROM payment_notifications WHERE user_id = ? AND bill_type = 'onboarding' AND status = 'Pending'");
                     mysqli_stmt_bind_param($chk_stmt, "i", $user_id);
                     mysqli_stmt_execute($chk_stmt);
                     $res = mysqli_stmt_get_result($chk_stmt);
@@ -144,7 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_payment_notif'
                     }
                 } else {
                     // General / Advance payment check
-                    $chk_stmt = mysqli_prepare($conn, "SELECT status FROM payment_notifications WHERE user_id = ? AND bill_type = 'general' AND amount = ? AND status = 'Pending' AND DATE(created_at) = CURDATE()");
+                    $chk_stmt = $conn->prepare("SELECT status FROM payment_notifications WHERE user_id = ? AND bill_type = 'general' AND amount = ? AND status = 'Pending' AND DATE(created_at) = CURDATE()");
                     mysqli_stmt_bind_param($chk_stmt, "is", $user_id, $amt);
                     mysqli_stmt_execute($chk_stmt);
                     $res = mysqli_stmt_get_result($chk_stmt);
@@ -160,7 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_payment_notif'
             } else if ($is_duplicate_request) {
                 $_SESSION['payment_error'] = $duplicate_msg;
             } else {
-                $stmt = mysqli_prepare($conn, "INSERT INTO payment_notifications (user_id, bill_type, bill_id, amount, transaction_id, month, payment_method, sys_tx_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+                $stmt = $conn->prepare("INSERT INTO payment_notifications (user_id, bill_type, bill_id, amount, transaction_id, month, payment_method, sys_tx_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
                 mysqli_stmt_bind_param($stmt, "isisssss", $user_id, $b_type, $b_id, $amt, $tr_id, $p_month, $payment_method, $sys_tx_id);
                 if (mysqli_stmt_execute($stmt)) {
                     $_SESSION['payment_success'] = "Payment approval request submitted successfully!";

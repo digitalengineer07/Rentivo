@@ -26,7 +26,7 @@ function workspace_create_first_admin($conn, string $username, string $password,
                 }
             }
             $hash = auth_new_password($password);
-            $stmt = mysqli_prepare($conn, 'INSERT INTO admin(username,password) VALUES(?,?)');
+            $stmt = $conn->prepare('INSERT INTO admin(username,password) VALUES(?,?)');
             if (!$stmt) throw new RuntimeException('Unable to prepare landlord creation.');
             mysqli_stmt_bind_param($stmt, 'ss', $username, $hash);
             if (!mysqli_stmt_execute($stmt)) throw new RuntimeException('Unable to create landlord account.');

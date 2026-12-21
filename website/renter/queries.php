@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_query'])) {
     if (empty($subject) || empty($message)) {
         $error = "Please fill in all required fields.";
     } else {
-        $stmt = mysqli_prepare($conn, "INSERT INTO queries (user_id, category, subject, message, attachment) VALUES (?, ?, ?, ?, ?)");
+        $stmt = $conn->prepare("INSERT INTO queries (user_id, category, subject, message, attachment) VALUES (?, ?, ?, ?, ?)");
         mysqli_stmt_bind_param($stmt, "issss", $user_id, $category, $subject, $message, $attachment);
         if (mysqli_stmt_execute($stmt)) {
             mysqli_stmt_close($stmt);
@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $del_id = (int) $_POST['id'];
     
     // Fetch attachment to delete it from disk
-    $q_stmt = mysqli_prepare($conn, "SELECT attachment FROM queries WHERE id = ? AND user_id = ?");
+    $q_stmt = $conn->prepare("SELECT attachment FROM queries WHERE id = ? AND user_id = ?");
     mysqli_stmt_bind_param($q_stmt, "ii", $del_id, $user_id);
     mysqli_stmt_execute($q_stmt);
     $q_res = mysqli_stmt_get_result($q_stmt);
@@ -72,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
     mysqli_stmt_close($q_stmt);
 
-    $stmt = mysqli_prepare($conn, "DELETE FROM queries WHERE id = ? AND user_id = ?");
+    $stmt = $conn->prepare("DELETE FROM queries WHERE id = ? AND user_id = ?");
     mysqli_stmt_bind_param($stmt, "ii", $del_id, $user_id);
     if (mysqli_stmt_execute($stmt)) {
         mysqli_stmt_close($stmt);
@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 }
 
 // Fetch user queries
-$stmt = mysqli_prepare($conn, "SELECT * FROM queries WHERE user_id = ? ORDER BY created_at DESC");
+$stmt = $conn->prepare("SELECT * FROM queries WHERE user_id = ? ORDER BY created_at DESC");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $res = mysqli_stmt_get_result($stmt);
@@ -122,7 +122,7 @@ while ($row = mysqli_fetch_assoc($res)) {
 mysqli_stmt_close($stmt);
 
 // User Profile for Header
-$stmt = mysqli_prepare($conn, "SELECT username, name, profile_pic, room_no FROM users WHERE id = ?");
+$stmt = $conn->prepare("SELECT username, name, profile_pic, room_no FROM users WHERE id = ?");
 mysqli_stmt_bind_param($stmt, "i", $user_id);
 mysqli_stmt_execute($stmt);
 $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));

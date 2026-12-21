@@ -43,7 +43,7 @@ try {
                 JOIN users u ON p.user_id = u.id 
                 WHERE p.status = 'Pending' 
                 ORDER BY p.created_at DESC";
-    $pay_res = mysqli_query($conn, $pay_sql);
+    $pay_res = $conn->query($pay_sql);
     if ($pay_res) {
         while ($row = mysqli_fetch_assoc($pay_res)) {
             $notifications[] = [
@@ -64,7 +64,7 @@ try {
               JOIN users u ON q.user_id = u.id 
               WHERE q.status = 'Pending' 
               ORDER BY q.created_at DESC";
-    $q_res = mysqli_query($conn, $q_sql);
+    $q_res = $conn->query($q_sql);
     if ($q_res) {
         while ($row = mysqli_fetch_assoc($q_res)) {
             $notifications[] = [

@@ -23,7 +23,7 @@ $createTable = "CREATE TABLE IF NOT EXISTS meter_recharges (
     notes TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 )";
-mysqli_query($conn, $createTable);
+$conn->query($createTable);
 
 $success = "";
 $error = "";
@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete'])) {
         exit('Invalid recharge deletion request.');
     } else {
         $id = (int)$_POST['delete'];
-        mysqli_query($conn, "DELETE FROM meter_recharges WHERE id = $id");
+        $conn->query("DELETE FROM meter_recharges WHERE id = $id");
         $success = "Recharge record deleted.";
     }
 }
@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_recharge'])) {
     if ($paise <= 0 || $paise > 9999999999 || !$date || !$time) {
         $error = "Please provide valid amount, date and time.";
     } else {
-        $stmt = mysqli_prepare($conn, "INSERT INTO meter_recharges (amount, recharge_date, recharge_time, notes) VALUES (?, ?, ?, ?)");
+        $stmt = $conn->prepare("INSERT INTO meter_recharges (amount, recharge_date, recharge_time, notes) VALUES (?, ?, ?, ?)");
         mysqli_stmt_bind_param($stmt, "ssss", $amount, $date, $time, $notes);
         if (mysqli_stmt_execute($stmt)) {
             $success = "Recharge added successfully!";
@@ -74,14 +74,14 @@ if ($page < 1) $page = 1;
 $offset = ($page - 1) * $limit;
 
 // Get total records for pagination
-$totalRes = mysqli_query($conn, "SELECT COUNT(*) as cnt FROM meter_recharges");
+$totalRes = $conn->query("SELECT COUNT(*) as cnt FROM meter_recharges");
 $totalRow = mysqli_fetch_assoc($totalRes);
 $totalRecords = $totalRow['cnt'];
 $totalPages = ceil($totalRecords / $limit);
 if ($totalPages < 1) $totalPages = 1;
 
 // Fetch recharges for current page
-$res = mysqli_query($conn, "SELECT * FROM meter_recharges ORDER BY recharge_date DESC, recharge_time DESC LIMIT $limit OFFSET $offset");
+$res = $conn->query("SELECT * FROM meter_recharges ORDER BY recharge_date DESC, recharge_time DESC LIMIT $limit OFFSET $offset");
 $recharges = [];
 while ($row = mysqli_fetch_assoc($res)) $recharges[] = $row;
 ?>

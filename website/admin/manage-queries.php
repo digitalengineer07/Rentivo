@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_query'])) {
         $status = $_POST['status'];
         $remark = trim($_POST['admin_remark'] ?? '');
 
-        $stmt = mysqli_prepare($conn, "UPDATE queries SET status = ?, admin_remark = ? WHERE id = ?");
+        $stmt = $conn->prepare("UPDATE queries SET status = ?, admin_remark = ? WHERE id = ?");
         mysqli_stmt_bind_param($stmt, "ssi", $status, $remark, $qid);
         if (mysqli_stmt_execute($stmt)) {
             $success = "Query status updated successfully.";
@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_query'])) {
         $qid = (int) $_POST['query_id'];
         
         // Fetch attachment to delete it from disk
-        $q_stmt = mysqli_prepare($conn, "SELECT attachment FROM queries WHERE id = ?");
+        $q_stmt = $conn->prepare("SELECT attachment FROM queries WHERE id = ?");
         mysqli_stmt_bind_param($q_stmt, "i", $qid);
         mysqli_stmt_execute($q_stmt);
         $q_res = mysqli_stmt_get_result($q_stmt);
@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_query'])) {
         }
         mysqli_stmt_close($q_stmt);
 
-        $stmt = mysqli_prepare($conn, "DELETE FROM queries WHERE id = ?");
+        $stmt = $conn->prepare("DELETE FROM queries WHERE id = ?");
         mysqli_stmt_bind_param($stmt, "i", $qid);
         if (mysqli_stmt_execute($stmt)) {
             $success = "Query deleted successfully.";
@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_query'])) {
 }
 
 // Fetch all queries with resident names
-$queries_res = mysqli_query($conn, "
+$queries_res = $conn->query("
     SELECT q.*, u.name as renter_name, u.room_no 
     FROM queries q 
     JOIN users u ON q.user_id = u.id 

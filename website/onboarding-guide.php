@@ -15,7 +15,7 @@ $username = "your_username";
 $password = "Set using your private invite";
 
 if ($renter_id > 0) {
-    $stmt = mysqli_prepare($conn, "SELECT name, room_no, username FROM users WHERE id = ?");
+    $stmt = $conn->prepare("SELECT name, room_no, username FROM users WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "i", $renter_id);
     mysqli_stmt_execute($stmt);
     $res = mysqli_stmt_get_result($stmt);

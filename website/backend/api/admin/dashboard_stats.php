@@ -40,15 +40,15 @@ if (!$decoded || !isset($decoded['id']) || $decoded['role'] !== 'admin') {
 
 try {
     // 1) Residents
-    $res_query = mysqli_query($conn, "SELECT COUNT(*) as count FROM users");
+    $res_query = $conn->query("SELECT COUNT(*) as count FROM users");
     $total_renters_count = $res_query ? (int)mysqli_fetch_assoc($res_query)['count'] : 0;
 
     // 2) Maintenance (Pending Queries)
-    $mq_query = mysqli_query($conn, "SELECT COUNT(*) as count FROM queries WHERE status='Pending'");
+    $mq_query = $conn->query("SELECT COUNT(*) as count FROM queries WHERE status='Pending'");
     $pending_queries = $mq_query ? (int)mysqli_fetch_assoc($mq_query)['count'] : 0;
 
     function getScalar($conn, $sql) {
-        $res = mysqli_query($conn, $sql);
+        $res = $conn->query($sql);
         if ($res && mysqli_num_rows($res) > 0) {
             $row = mysqli_fetch_assoc($res);
             return (float)$row['total'];
@@ -76,7 +76,7 @@ try {
     $rec_elec_sql = "SELECT e.id,e.user_id,e.meter_screenshot, u.name, u.profile_pic, e.month, (e.current_reading - e.previous_reading) as units, e.status, e.total_amount 
                      FROM electricity e JOIN users u ON e.user_id = u.id 
                      ORDER BY e.created_at DESC LIMIT 4";
-    $rec_elec_res = mysqli_query($conn, $rec_elec_sql);
+    $rec_elec_res = $conn->query($rec_elec_sql);
     $recent_electricity = [];
     if ($rec_elec_res) {
         while ($r = mysqli_fetch_assoc($rec_elec_res)) {
@@ -104,7 +104,7 @@ try {
     $notif_count_sql = "SELECT 
                         (SELECT COUNT(*) FROM payment_notifications WHERE status = 'Pending') + 
                         (SELECT COUNT(*) FROM queries WHERE status = 'Pending') as total_notifs";
-    $notif_count_res = mysqli_query($conn, $notif_count_sql);
+    $notif_count_res = $conn->query($notif_count_sql);
     $notificationsCount = $notif_count_res ? (int)mysqli_fetch_assoc($notif_count_res)['total_notifs'] : 0;
 
     http_response_code(200);

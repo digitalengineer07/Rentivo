@@ -22,7 +22,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 if (!function_exists('generateSlipPdf')) {
     function generateSlipPdf($conn, $elec_id) {
         // fetch electricity row and user
-        $stmt = mysqli_prepare($conn, "SELECT e.*, u.name, u.room_no, u.username FROM electricity e LEFT JOIN users u ON e.user_id = u.id WHERE e.id = ?");
+        $stmt = $conn->prepare("SELECT e.*, u.name, u.room_no, u.username FROM electricity e LEFT JOIN users u ON e.user_id = u.id WHERE e.id = ?");
         mysqli_stmt_bind_param($stmt, "i", $elec_id);
         mysqli_stmt_execute($stmt);
         $res = mysqli_stmt_get_result($stmt);
@@ -115,7 +115,7 @@ if (!function_exists('generateSlipPdf')) {
         }
 
         // Update electricity table\'s bill_file with PDF relative path
-        $upd = mysqli_prepare($conn, "UPDATE electricity SET bill_file = ? WHERE id = ?");
+        $upd = $conn->prepare("UPDATE electricity SET bill_file = ? WHERE id = ?");
         mysqli_stmt_bind_param($upd, "si", $relPath, $elec_id);
         mysqli_stmt_execute($upd);
         mysqli_stmt_close($upd);

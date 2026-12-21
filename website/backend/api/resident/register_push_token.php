@@ -34,7 +34,7 @@ try {
     
     $user_id = (int)$decoded_token['id'];
     
-    $stmt = mysqli_prepare($conn, "UPDATE users SET expo_push_token = ? WHERE id = ?");
+    $stmt = $conn->prepare("UPDATE users SET expo_push_token = ? WHERE id = ?");
     mysqli_stmt_bind_param($stmt, "si", $push_token, $user_id);
     
     if (mysqli_stmt_execute($stmt)) {

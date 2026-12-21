@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_FILES['electricity_file']) && $_FILES['electricity_file']['error'] === UPLOAD_ERR_OK) {
         try {
             $full_path_for_db = SecureDocumentAccess::upload($conn,$user_id,'documents',$_FILES['electricity_file'],true,200);
-            $stmt = mysqli_prepare($conn, "UPDATE users SET electricity_document = ?, electricity_upload_date = NOW() WHERE id = ?");
+            $stmt = $conn->prepare("UPDATE users SET electricity_document = ?, electricity_upload_date = NOW() WHERE id = ?");
             mysqli_stmt_bind_param($stmt, "si", $full_path_for_db, $user_id);
             if (!mysqli_stmt_execute($stmt) || !mysqli_stmt_affected_rows($stmt)) throw new RuntimeException('Document update failed.');
             mysqli_stmt_close($stmt);

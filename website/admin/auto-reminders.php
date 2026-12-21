@@ -23,13 +23,13 @@ $sent_count = 0;
 $process_done = false;
 
 // 1. Process Rent Reminders
-$rent_q = mysqli_query($conn, "SELECT r.*, u.name, u.email FROM rent r JOIN users u ON r.user_id = u.id WHERE r.status IN ('Due', 'Partial') AND r.reminder_status = 'Enabled' AND r.due_date < CURDATE()");
+$rent_q = $conn->query("SELECT r.*, u.name, u.email FROM rent r JOIN users u ON r.user_id = u.id WHERE r.status IN ('Due', 'Partial') AND r.reminder_status = 'Enabled' AND r.due_date < CURDATE()");
 while ($r = mysqli_fetch_assoc($rent_q)) {
     $balance = accounting_invoice_due($conn, (int)$r['user_id'], 'rent', (int)$r['id'], $r['rent_amount']);
     if ($balance === 0) continue;
     $rem_due = accounting_decimal($balance);
 
-    $check = mysqli_query($conn, "SELECT id FROM payment_reminders WHERE bill_id = {$r['id']} AND bill_type='Rent' AND sent_at > DATE_SUB(NOW(), INTERVAL 3 DAY)");
+    $check = $conn->query("SELECT id FROM payment_reminders WHERE bill_id = {$r['id']} AND bill_type='Rent' AND sent_at > DATE_SUB(NOW(), INTERVAL 3 DAY)");
     if (mysqli_num_rows($check) == 0 && !empty($r['email'])) {
         $details = ["Rent for " . $r['month']];
         if (send_payment_reminder_email($r['email'], $r['name'], $details, $rem_due)) {
@@ -37,7 +37,7 @@ while ($r = mysqli_fetch_assoc($rent_q)) {
             
             // Add to user panel notification
             $msg_safe = mysqli_real_escape_string($conn, "Your rent for " . $r['month'] . " (Remaining Due: ₹" . format_inr($rem_due, 2) . ") is overdue. Please pay at your earliest convenience.");
-            mysqli_query($conn, "INSERT INTO app_notifications (user_id, title, message, type) VALUES ({$r['user_id']}, 'Payment Overdue', '$msg_safe', 'alert')");
+            $conn->query("INSERT INTO app_notifications (user_id, title, message, type) VALUES ({$r['user_id']}, 'Payment Overdue', '$msg_safe', 'alert')");
 
             $sent_count++;
         }
@@ -45,13 +45,13 @@ while ($r = mysqli_fetch_assoc($rent_q)) {
 }
 
 // 2. Process Electricity Reminders
-$elec_q = mysqli_query($conn, "SELECT e.*, u.name, u.email FROM electricity e JOIN users u ON e.user_id = u.id WHERE e.status IN ('Due', 'Partial') AND e.reminder_status = 'Enabled' AND e.due_date < CURDATE()");
+$elec_q = $conn->query("SELECT e.*, u.name, u.email FROM electricity e JOIN users u ON e.user_id = u.id WHERE e.status IN ('Due', 'Partial') AND e.reminder_status = 'Enabled' AND e.due_date < CURDATE()");
 while ($e = mysqli_fetch_assoc($elec_q)) {
     $balance = accounting_invoice_due($conn, (int)$e['user_id'], 'electricity', (int)$e['id'], $e['total_amount']);
     if ($balance === 0) continue;
     $rem_due = accounting_decimal($balance);
 
-    $check = mysqli_query($conn, "SELECT id FROM payment_reminders WHERE bill_id = {$e['id']} AND bill_type='Electricity' AND sent_at > DATE_SUB(NOW(), INTERVAL 3 DAY)");
+    $check = $conn->query("SELECT id FROM payment_reminders WHERE bill_id = {$e['id']} AND bill_type='Electricity' AND sent_at > DATE_SUB(NOW(), INTERVAL 3 DAY)");
     if (mysqli_num_rows($check) == 0 && !empty($e['email'])) {
         $details = ["Monthly Rent & Electricity Bill for " . $e['month']];
         $pdf_path = !empty($e['bill_file']) ? $e['bill_file'] : null;
@@ -60,7 +60,7 @@ while ($e = mysqli_fetch_assoc($elec_q)) {
             
             // Add to user panel notification
             $msg_safe = mysqli_real_escape_string($conn, "Your bill for " . $e['month'] . " (Remaining Due: ₹" . format_inr($rem_due, 2) . ") is overdue. Please pay at your earliest convenience.");
-            mysqli_query($conn, "INSERT INTO app_notifications (user_id, title, message, type) VALUES ({$e['user_id']}, 'Payment Overdue', '$msg_safe', 'alert')");
+            $conn->query("INSERT INTO app_notifications (user_id, title, message, type) VALUES ({$e['user_id']}, 'Payment Overdue', '$msg_safe', 'alert')");
 
             $sent_count++;
         }

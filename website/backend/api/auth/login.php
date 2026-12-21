@@ -32,7 +32,7 @@ try {
     });
     if (!isset($result['token'])) {
         http_response_code($result['limited'] ? 429 : 401);
-        echo json_encode(['status'=>'error','message'=>'Invalid Landlord ID or credentials']);
+        echo json_encode(['status'=>'error','message'=>$result['limited'] ? 'Too many sign-in attempts. Try again in 15 minutes.' : 'Check your email or username and password.']);
         exit;
     }
     echo json_encode($result);

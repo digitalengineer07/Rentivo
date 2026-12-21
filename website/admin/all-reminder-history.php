@@ -9,7 +9,7 @@ if (!isset($_SESSION['admin'])) {
 }
 
 // Fetch all reminder history
-$history = mysqli_query($conn, "SELECT h.*, u.name as renter_name, u.room_no FROM payment_reminders h JOIN users u ON h.user_id = u.id WHERE u.status = 'active' ORDER BY h.sent_at DESC");
+$history = $conn->query("SELECT h.*, u.name as renter_name, u.room_no FROM payment_reminders h JOIN users u ON h.user_id = u.id WHERE u.status = 'active' ORDER BY h.sent_at DESC");
 ?>
 <!DOCTYPE html>
 <html lang="en">

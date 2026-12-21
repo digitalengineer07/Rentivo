@@ -70,12 +70,12 @@ $kpi_sql = "SELECT
             SUM(CASE WHEN payment_mode IN ('Offline', 'Cash', 'Cash/Offline') THEN paid_amount ELSE 0 END) as cash_amount,
             SUM(CASE WHEN MONTH(payment_date) = MONTH(CURRENT_DATE()) AND YEAR(payment_date) = YEAR(CURRENT_DATE()) THEN paid_amount ELSE 0 END) as this_month_amount
             FROM payments p JOIN users u ON p.user_id = u.id WHERE $where_sql";
-$kpi_res = mysqli_query($conn, $kpi_sql);
+$kpi_res = $conn->query($kpi_sql);
 $kpi = mysqli_fetch_assoc($kpi_res);
 
 // Get total pages
 $count_sql = "SELECT COUNT(*) as total FROM payments p JOIN users u ON p.user_id = u.id WHERE $where_sql";
-$count_res = mysqli_query($conn, $count_sql);
+$count_res = $conn->query($count_sql);
 $total_records = mysqli_fetch_assoc($count_res)['total'];
 $total_pages = ceil($total_records / $limit);
 
@@ -86,14 +86,14 @@ $sql = "SELECT p.*, u.name as renter_name, u.room_no
         WHERE $where_sql 
         ORDER BY p.payment_date DESC, p.payment_time DESC 
         LIMIT $limit OFFSET $offset";
-$payments_res = mysqli_query($conn, $sql);
+$payments_res = $conn->query($sql);
 $payments = [];
 while ($row = mysqli_fetch_assoc($payments_res)) {
     $payments[] = $row;
 }
 
 // Fetch all users for dropdown
-$users_res = mysqli_query($conn, "SELECT id, name, room_no FROM users ORDER BY name ASC");
+$users_res = $conn->query("SELECT id, name, room_no FROM users ORDER BY name ASC");
 $all_users = [];
 while ($row = mysqli_fetch_assoc($users_res)) $all_users[] = $row;
 

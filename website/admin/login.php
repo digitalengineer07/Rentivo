@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['admin_id'] = $id;
             $_SESSION['workspace_slug'] = TenantConnectionManager::workspaceSlug();
             $ip = mysqli_real_escape_string($conn, auth_peer_ip());
-            if (mysqli_query($conn, "INSERT INTO login_logs (user_id,user_type,ip_address,login_time) VALUES ($id,'admin','$ip',NOW())")) {
+            if ($conn->query("INSERT INTO login_logs (user_id,user_type,ip_address,login_time) VALUES ($id,'admin','$ip',NOW())")) {
                 $_SESSION['login_log_id'] = mysqli_insert_id($conn);
             }
             $_SESSION['login_time'] = time();
@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 if (defined('LOCAL_EMAIL_LOGIN')) {
-    header('Location: '.getenv('RMS_WORKSPACE_DIRECTORY_URL').'/sign-in.php?mode=failed',true,303);
+    header('Location: '.getenv('RMS_WORKSPACE_DIRECTORY_URL').'/sign-in.php?mode='.(!empty($result['limited'])?'locked':'failed'),true,303);
     exit;
 }
 $isAdminLogin = true;

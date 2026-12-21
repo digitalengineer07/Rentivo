@@ -30,7 +30,7 @@ mysqli_begin_transaction($conn);
 function deleteIfExists($conn, $table, $id) {
     // Attempt delete, ignore errors if table doesn't exist
     try {
-        mysqli_query($conn, "DELETE FROM `$table` WHERE user_id = $id");
+        $conn->query("DELETE FROM `$table` WHERE user_id = $id");
     } catch (Throwable $e) {
         // Ignore missing table error
     }
@@ -59,7 +59,7 @@ try {
     deleteIfExists($conn, 'queries', $id);
     deleteIfExists($conn, 'documents', $id);
 
-    if (!mysqli_query($conn, "DELETE FROM users WHERE id = $id")) {
+    if (!$conn->query("DELETE FROM users WHERE id = $id")) {
         throw new Exception(mysqli_error($conn));
     }
 

@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_FILES['aadhaar_file']) && $_FILES['aadhaar_file']['error'] === UPLOAD_ERR_OK) {
         try {
             $full_path_for_db = SecureDocumentAccess::upload($conn,$user_id,'aadhaar',$_FILES['aadhaar_file'],true,200);
-            $stmt = mysqli_prepare($conn, "UPDATE users SET aadhaar_file = ? WHERE id = ?");
+            $stmt = $conn->prepare("UPDATE users SET aadhaar_file = ? WHERE id = ?");
             mysqli_stmt_bind_param($stmt, "si", $full_path_for_db, $user_id);
             if (!mysqli_stmt_execute($stmt) || !mysqli_stmt_affected_rows($stmt)) throw new RuntimeException('Document update failed.');
             mysqli_stmt_close($stmt);

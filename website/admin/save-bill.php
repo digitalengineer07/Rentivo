@@ -123,7 +123,7 @@ try {
     // Legacy pending_adjustment logic removed to prevent debt wiping loophole
     
     // Fetch user details for email notification
-    $user_query = mysqli_query($conn, "SELECT name, email FROM users WHERE id = $user_id LIMIT 1");
+    $user_query = $conn->query("SELECT name, email FROM users WHERE id = $user_id LIMIT 1");
     if ($user_query && mysqli_num_rows($user_query) > 0) {
         $user_data = mysqli_fetch_assoc($user_query);
         if (!empty($user_data['email'])) {
@@ -134,7 +134,7 @@ try {
 
     // Insert App Notification
     $msg_safe = mysqli_real_escape_string($conn, "A new electricity bill for $month_display (₹" . format_inr($total_amount, 2) . ") has been assigned to you.");
-    mysqli_query($conn, "INSERT INTO app_notifications (user_id, title, message, type) VALUES ($user_id, 'New Bill Assigned', '$msg_safe', 'bill')");
+    $conn->query("INSERT INTO app_notifications (user_id, title, message, type) VALUES ($user_id, 'New Bill Assigned', '$msg_safe', 'bill')");
 
     // Clean buffer and send success
     if (ob_get_length()) ob_clean();

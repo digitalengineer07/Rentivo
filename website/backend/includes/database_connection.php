@@ -42,13 +42,21 @@ final class TenantConnectionManager {
         $port = (int)(getenv('RMS_DB_PORT') ?: 3306);
         if (!$host || !$user || !$database) throw new RuntimeException('Database configuration missing.');
         mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-        $conn = mysqli_connect($host, $user, $password, $database, $port);
+        if (strcasecmp($database, 'rentivo') === 0) {
+            if ($production || $host !== '127.0.0.1' || !preg_match('/^dev-([1-9][0-9]*)$/D', (string)$workspace, $slot)) {
+                throw new RuntimeException('Rentivo requires a local workspace.');
+            }
+            require_once __DIR__ . '/LocalRentivoConnection.php';
+            $conn = new LocalRentivoConnection($host, $user, $password, $database, $port, $slot[1]);
+        } else {
+            $conn = mysqli_connect($host, $user, $password, $database, $port);
+        }
         if ($workspace === false) {
             self::$standaloneScope = 'standalone-' . substr(hash('sha256', "$host:$port:$database"), 0, 40);
         }
         mysqli_set_charset($conn, 'utf8mb4');
         date_default_timezone_set('Asia/Kolkata');
-        mysqli_query($conn, "SET time_zone='+05:30'");
+        $conn->query("SET time_zone='+05:30'");
         // Existing presentation code handles optional legacy tables with false returns.
         mysqli_report(MYSQLI_REPORT_OFF);
         return $conn;

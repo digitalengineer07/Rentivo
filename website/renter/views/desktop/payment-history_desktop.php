@@ -150,7 +150,7 @@
         
         if (isset($_GET['month']) && !empty($_GET['month'])) {
             $target_month = mysqli_real_escape_string($conn, urldecode($_GET['month']));
-            $q = mysqli_query($conn, "SELECT id, bill_type, paid_amount as amount, month, payment_mode, payment_date as p_date, transaction_id, sys_tx_id, verification_hash FROM payments WHERE user_id = $user_id AND month = '$target_month' ORDER BY payment_date DESC, id DESC");
+            $q = $conn->query("SELECT id, bill_type, paid_amount as amount, month, payment_mode, payment_date as p_date, transaction_id, sys_tx_id, verification_hash FROM payments WHERE user_id = $user_id AND month = '$target_month' ORDER BY payment_date DESC, id DESC");
             if ($q) {
                 while ($row = mysqli_fetch_assoc($q)) {
                     $title = 'Ledger Split';
@@ -193,7 +193,7 @@
             }
         } else {
         // 1. Fetch user-applied transactions from payment_notifications (Only Pending and Rejected)
-        $q_n = mysqli_query($conn, "SELECT id, id as max_id, bill_type, amount, month, payment_method as payment_mode, status, transaction_id, created_at as p_date, sys_tx_id, admin_note FROM payment_notifications WHERE user_id = $user_id AND status IN ('Pending', 'Rejected') ORDER BY id DESC LIMIT 50");
+        $q_n = $conn->query("SELECT id, id as max_id, bill_type, amount, month, payment_method as payment_mode, status, transaction_id, created_at as p_date, sys_tx_id, admin_note FROM payment_notifications WHERE user_id = $user_id AND status IN ('Pending', 'Rejected') ORDER BY id DESC LIMIT 50");
         if ($q_n) {
             while ($row = mysqli_fetch_assoc($q_n)) {
                 $color = ($row['status'] == 'Approved') ? 'green' : (($row['status'] == 'Rejected') ? 'red' : 'orange');
@@ -229,7 +229,7 @@
         }
 
         // 2. Fetch completed transactions directly from the payments ledger
-        $q_m = mysqli_query($conn, "
+        $q_m = $conn->query("
             SELECT 
                 DATE(payment_date) as p_date,
                 MAX(payment_date) as full_date,
@@ -312,7 +312,7 @@
         $valid_payment_count = 0;
         
         // Use a true global sum query for accurate Total Payments instead of relying on the TOP 50 UI array
-        $q_sum = mysqli_query($conn, "SELECT SUM(paid_amount) as grand_total, COUNT(DISTINCT CASE WHEN paid_amount > 0 THEN sys_tx_id ELSE NULL END) as total_count FROM payments WHERE user_id = $user_id AND bill_type != 'onboarding_temp'");
+        $q_sum = $conn->query("SELECT SUM(paid_amount) as grand_total, COUNT(DISTINCT CASE WHEN paid_amount > 0 THEN sys_tx_id ELSE NULL END) as total_count FROM payments WHERE user_id = $user_id AND bill_type != 'onboarding_temp'");
         if ($sum_row = mysqli_fetch_assoc($q_sum)) {
             $total_all_amount = (float)($sum_row['grand_total'] ?? 0);
             $valid_payment_count = (int)($sum_row['total_count'] ?? 0);

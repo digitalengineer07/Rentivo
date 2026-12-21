@@ -30,10 +30,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['user_id'] = $id;
             $_SESSION['workspace_slug'] = TenantConnectionManager::workspaceSlug();
             $ip = mysqli_real_escape_string($conn, auth_peer_ip());
-            if (mysqli_query($conn, "INSERT INTO login_logs (user_id,user_type,ip_address,login_time) VALUES ($id,'renter','$ip',NOW())")) {
+            if ($conn->query("INSERT INTO login_logs (user_id,user_type,ip_address,login_time) VALUES ($id,'renter','$ip',NOW())")) {
                 $_SESSION['login_log_id'] = mysqli_insert_id($conn);
             }
-            mysqli_query($conn, "UPDATE users SET last_login=NOW() WHERE id=$id");
+            $conn->query("UPDATE users SET last_login=NOW() WHERE id=$id");
             $forced = mysqli_fetch_assoc(accounting_query($conn, "SELECT must_change_password FROM users WHERE id=$id"));
             if (!empty($forced['must_change_password'])) {
                 $_SESSION['must_change_password'] = true;
@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 if (defined('LOCAL_EMAIL_LOGIN')) {
-    header('Location: '.getenv('RMS_WORKSPACE_DIRECTORY_URL').'/sign-in.php?mode=failed',true,303);
+    header('Location: '.getenv('RMS_WORKSPACE_DIRECTORY_URL').'/sign-in.php?mode='.(!empty($result['limited'])?'locked':'failed').'&role=resident',true,303);
     exit;
 }
 $isAdminLogin = false;

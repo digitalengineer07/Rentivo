@@ -12,7 +12,7 @@ $logs_query = "
     LIMIT 200
 ";
 
-$result = mysqli_query($conn, $logs_query);
+$result = $conn->query($logs_query);
 
 if ($result) {
     $logs = [];

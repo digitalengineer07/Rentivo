@@ -17,7 +17,7 @@ if (!$bill_id) {
 }
 
 // Fetch bill details
-$stmt = mysqli_prepare($conn, "
+$stmt = $conn->prepare("
     SELECT e.*, u.name, u.room_no, u.phone, u.email 
     FROM electricity e 
     JOIN users u ON e.user_id = u.id 

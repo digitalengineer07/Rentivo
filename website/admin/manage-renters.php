@@ -13,11 +13,11 @@ $room = trim($_GET['room'] ?? '');
 
 $filter_status = $_GET['status'] ?? 'active';
 
-$hasUnits = mysqli_num_rows(mysqli_query($conn,"SHOW TABLES LIKE 'property_units'")) > 0;
+$hasUnits = mysqli_num_rows($conn->query("SHOW TABLES LIKE 'property_units'")) > 0;
 $roomKey = $hasUnits ? "COALESCE(CONCAT('unit-',unit_id),CONCAT('legacy-',room_no))" : 'room_no';
 $property = $hasUnits ? "(SELECT p.name FROM property_units x JOIN properties p ON p.id=x.property_id WHERE x.id=users.unit_id)" : 'NULL';
 // KPI Queries
-$kpi_res = mysqli_query($conn, "SELECT 
+$kpi_res = $conn->query("SELECT
     COUNT(id) as total_residents, 
     SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_residents,
     SUM(CASE WHEN status <> 'active' THEN 1 ELSE 0 END) as inactive_residents,
@@ -45,7 +45,7 @@ if ($room !== '') {
     $count_sql .= " AND room_no LIKE ?";
     $rlike = "%{$room}%"; $count_params[] = $rlike; $count_types .= "s";
 }
-$count_stmt = mysqli_prepare($conn, $count_sql);
+$count_stmt = $conn->prepare($count_sql);
 if ($count_params) mysqli_stmt_bind_param($count_stmt, $count_types, ...$count_params);
 mysqli_stmt_execute($count_stmt);
 $total_rows = mysqli_fetch_assoc(mysqli_stmt_get_result($count_stmt))['total'];
@@ -66,7 +66,7 @@ if ($room !== '') {
 $sql .= " ORDER BY name ASC LIMIT ? OFFSET ?";
 $params[] = $limit; $params[] = $offset; $types .= "ii";
 
-$stmt = mysqli_prepare($conn, $sql);
+$stmt = $conn->prepare($sql);
 if ($params) mysqli_stmt_bind_param($stmt, $types, ...$params);
 mysqli_stmt_execute($stmt);
 $res = mysqli_stmt_get_result($stmt);

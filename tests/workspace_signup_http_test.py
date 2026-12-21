@@ -400,7 +400,7 @@ def main():
             assert request(bases[0], "auth/login.php", good)["status"] == "success"
             request(bases[1], "auth/login.php", bad, expected=401)
             for base in bases:
-                assert request(base, "auth/login.php", good, expected=429)["message"] == "Invalid Landlord ID or credentials"
+                assert request(base, "auth/login.php", good, expected=429)["message"] == "Too many sign-in attempts. Try again in 15 minutes."
             with closing(sqlite3.connect(registry)) as store:
                 assert store.execute('SELECT COUNT(*) FROM login_attempts').fetchone()[0] == 5
                 store.execute('UPDATE login_attempts SET attempted_at = attempted_at - 901')

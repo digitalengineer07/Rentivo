@@ -64,7 +64,7 @@ if (!function_exists('updateLastSeen')) {
             $uid = (int)$_SESSION['user_id'];
             $last_update = $_SESSION['last_seen_update'] ?? 0;
             if (time() - $last_update > 300) { // 300 seconds = 5 minutes
-                @mysqli_query($conn, "UPDATE users SET last_login = NOW() WHERE id = $uid");
+                @$conn->query("UPDATE users SET last_login = NOW() WHERE id = $uid");
                 $_SESSION['last_seen_update'] = time();
             }
         }

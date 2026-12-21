@@ -15,7 +15,7 @@ if (!isset($_SESSION['admin']) && !isset($_SESSION['user_id'])) {
 }
 
 // Fetch electricity record with user details
-$stmt = mysqli_prepare($conn, "SELECT e.*, u.name, u.room_no, u.phone, u.email FROM electricity e LEFT JOIN users u ON e.user_id = u.id WHERE e.id = ?");
+$stmt = $conn->prepare("SELECT e.*, u.name, u.room_no, u.phone, u.email FROM electricity e LEFT JOIN users u ON e.user_id = u.id WHERE e.id = ?");
 mysqli_stmt_bind_param($stmt, "i", $elec_id);
 mysqli_stmt_execute($stmt);
 $res = mysqli_stmt_get_result($stmt);

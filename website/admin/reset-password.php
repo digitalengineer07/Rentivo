@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $hashed = auth_new_password($new_pass);
         accounting_atomic($conn, function () use ($conn, $hashed, $id) {
-            $stmt = mysqli_prepare($conn, "UPDATE users SET password=?,must_change_password=1 WHERE id=? AND status='active'");
+            $stmt = $conn->prepare("UPDATE users SET password=?,must_change_password=1 WHERE id=? AND status='active'");
             if (!$stmt) throw new RuntimeException('Unable to prepare password reset.');
             mysqli_stmt_bind_param($stmt, 'si', $hashed, $id);
             if (!mysqli_stmt_execute($stmt) || mysqli_stmt_affected_rows($stmt) !== 1) {

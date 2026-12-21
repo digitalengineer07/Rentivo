@@ -15,7 +15,7 @@ if ($id <= 0) {
 }
 
 /* Fetch user */
-$stmt = mysqli_prepare($conn, "SELECT id, username, name, phone, email, whatsapp, room_no, profile_pic, aadhaar_file, agreement_document, agreement_expiry_date, electricity_document, electricity_upload_date, about, pending_adjustment, advance_payment, security_deposit, advance_updated_at, fixed_rent, fixed_maintenance, rent_maint_updated_at, rent_maint_updated_by, joining_date, emergency_contact_name, emergency_contact_relation, emergency_contact_phone, emergency_contact_address, onboarding_completed FROM users WHERE id = ?");
+$stmt = $conn->prepare("SELECT id, username, name, phone, email, whatsapp, room_no, profile_pic, aadhaar_file, agreement_document, agreement_expiry_date, electricity_document, electricity_upload_date, about, pending_adjustment, advance_payment, security_deposit, advance_updated_at, fixed_rent, fixed_maintenance, rent_maint_updated_at, rent_maint_updated_by, joining_date, emergency_contact_name, emergency_contact_relation, emergency_contact_phone, emergency_contact_address, onboarding_completed FROM users WHERE id = ?");
 
 if (!$stmt) {
     die("<div style='padding:20px; background:#ffebeb; color:#d32f2f; border:1px solid #d32f2f; margin:20px;'><strong>Database Query Failed!</strong><br>Error details: " . mysqli_error($conn) . "</div>");
@@ -33,13 +33,13 @@ if (!$user) {
 }
 
 /* Calculate actual Total Outstanding dynamically */
-$stmt_r1 = mysqli_prepare($conn, "SELECT IFNULL(SUM(rent_amount),0) as total FROM rent WHERE user_id = ? AND status = 'Due'");
+$stmt_r1 = $conn->prepare("SELECT IFNULL(SUM(rent_amount),0) as total FROM rent WHERE user_id = ? AND status = 'Due'");
 mysqli_stmt_bind_param($stmt_r1, "i", $id);
 mysqli_stmt_execute($stmt_r1);
 $pure_rent_due = (float)(mysqli_fetch_assoc(mysqli_stmt_get_result($stmt_r1))['total'] ?? 0);
 mysqli_stmt_close($stmt_r1);
 
-$stmt_r2 = mysqli_prepare($conn, "SELECT 
+$stmt_r2 = $conn->prepare("SELECT
     IFNULL(SUM(GREATEST(0, e.amount - IFNULL(p.total_paid, 0))), 0) as elec_total, 
     IFNULL(SUM(GREATEST(0, (e.rent_amount + e.maintenance + e.extra_charges + e.dues) - GREATEST(0, IFNULL(p.total_paid, 0) - e.amount))), 0) as rent_portion_total 
 FROM electricity e 
@@ -67,7 +67,7 @@ $total_outstanding = max(0, $pure_rent_due + $rent_portion_due + $elec_due + $se
 
 
 /* Fetch electricity records */
-$stmt = mysqli_prepare($conn, "
+$stmt = $conn->prepare("
     SELECT e.*, 
            (SELECT SUM(paid_amount - IF(adjustment_type = 'extra', adjustment_amount, 0)) FROM payments WHERE bill_type IN ('electricity', 'elec_rent') AND bill_id = e.id) as total_paid,
            (SELECT SUM(adjustment_amount) FROM payments WHERE bill_type IN ('electricity', 'elec_rent') AND bill_id = e.id) as adjustment_amount
@@ -82,7 +82,7 @@ $elecs = []; while ($r = mysqli_fetch_assoc($elec_res)) $elecs[] = $r;
 mysqli_stmt_close($stmt);
 
 /* Fetch rent records (from electricity table as rent and maintenance combined) */
-$stmt = mysqli_prepare($conn, "
+$stmt = $conn->prepare("
     SELECT id, month, rent_amount, maintenance, status, source, total_paid, elec_amount FROM (
         SELECT r.id, r.month, r.rent_amount, r.maintenance, IFNULL(NULLIF(r.rent_status, ''), r.status) as status, 
                'electricity' as source,
@@ -112,7 +112,7 @@ mysqli_stmt_close($stmt);
 // (Obsolete advance calculations removed as advance_payment is now a floating wallet)
 
 /* Fetch detailed payment history log */
-$stmt = mysqli_prepare($conn, "SELECT p.*, 'Admin' as admin_name FROM payments p WHERE p.user_id = ? ORDER BY p.id DESC");
+$stmt = $conn->prepare("SELECT p.*, 'Admin' as admin_name FROM payments p WHERE p.user_id = ? ORDER BY p.id DESC");
 mysqli_stmt_bind_param($stmt, "i", $id);
 mysqli_stmt_execute($stmt);
 $payment_res = mysqli_stmt_get_result($stmt);
@@ -121,7 +121,7 @@ while ($r = mysqli_fetch_assoc($payment_res)) $payment_history[] = $r;
 mysqli_stmt_close($stmt);
 
 /* Fetch pending notifications count */
-$stmt = mysqli_prepare($conn, "SELECT COUNT(*) as cnt FROM payment_notifications WHERE user_id = ? AND status = 'Pending'");
+$stmt = $conn->prepare("SELECT COUNT(*) as cnt FROM payment_notifications WHERE user_id = ? AND status = 'Pending'");
 mysqli_stmt_bind_param($stmt, "i", $id);
 mysqli_stmt_execute($stmt);
 $res = mysqli_stmt_get_result($stmt);

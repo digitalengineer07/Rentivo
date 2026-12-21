@@ -20,7 +20,7 @@ function local_routes(): PDO {
 }
 
 function local_route(string $url, string $path, string $email): void {
-    if (!preg_match('~^http://127\.0\.0\.1:[0-9]+$~D',$url)) throw new RuntimeException('Invalid workspace');
+    if (!preg_match('~^http://127\.0\.0\.1:[0-9]+/t/[1-9][0-9]*$~D',$url)) throw new RuntimeException('Invalid workspace');
     $ticket = bin2hex(random_bytes(32));
     $db = local_routes();
     $db->prepare('DELETE FROM tickets WHERE expires<=?')->execute([time()]);
@@ -97,13 +97,45 @@ function local_accept_route(string $path): void {
         $_SESSION['owner_email'] = $email;
         $_SESSION['owner_expiry'] = time()+900;
         $_SESSION['activation'] = getenv('RMS_LOCAL_ACTIVATION');
-        header('Location: /register',true,303);
+        header('Location: '.getenv('RMS_APP_URL').'/register',true,303);
         exit;
     }
     global $conn;
     require_once __DIR__.'/../website/db.php';
     mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
     $workspace = getenv('RMS_WORKSPACE');
+    if (in_array($path,['/reset-admin','/reset-resident'],true)) {
+        $role = $path==='/reset-admin' ? 'admin' : 'resident';
+        $username = local_auth_username($conn,$email,$role);
+        $result = 'reset-failed';
+        if ($username) {
+            try {
+                $hash = auth_new_password($_POST['password'] ?? '');
+                $table = $role==='admin' ? 'admin' : 'users';
+                accounting_atomic($conn,function () use ($conn,$username,$table,$role,$hash) {
+                    $stmt = $conn->prepare("SELECT id FROM $table WHERE username=? FOR UPDATE");
+                    $stmt->bind_param('s',$username);
+                    $stmt->execute();
+                    $row = $stmt->get_result()->fetch_assoc();
+                    if (!$row) throw new InvalidArgumentException('Account unavailable.');
+                    $id = (int)$row['id'];
+                    $extra = $role==='resident' ? ',must_change_password=0' : '';
+                    $stmt = $conn->prepare("UPDATE $table SET password=?$extra WHERE id=?");
+                    $stmt->bind_param('si',$hash,$id);
+                    $stmt->execute();
+                    auth_revoke_account($conn,$role,$id);
+                    auth_audit($conn,'PASSWORD_RESET',$role,$id);
+                });
+                $registry = new PDO('sqlite:'.dirname(getenv('RMS_LOCAL_PAYEE_FILE')).'/directory.sqlite');
+                $registry->prepare('DELETE FROM login_attempts WHERE workspace=? AND account_key=?')->execute([$workspace,hash('sha256','account:'.strtolower($username))]);
+                $result = 'reset-complete';
+            } catch (Throwable $failure) {
+                error_log('Local password recovery failed: '.get_class($failure));
+            }
+        }
+        header('Location: '.getenv('RMS_WORKSPACE_DIRECTORY_URL').'/sign-in.php?mode='.$result.($role==='resident'?'&role=resident':''),true,303);
+        exit;
+    }
     if ($path === '/join') {
         try {
             local_join_resident($conn,$db,$email,$workspace);
@@ -120,28 +152,16 @@ function local_accept_route(string $path): void {
         header('Location: '.getenv('RMS_WORKSPACE_DIRECTORY_URL').'/sign-in.php?mode='.$result,true,303);
         exit;
     }
-    if ($path === '/admin/login.php') {
-        $stmt = $conn->prepare('SELECT a.username FROM admin a JOIN landlord_codes l ON l.admin_id=a.id
-            LEFT JOIN landlord_profiles p ON p.admin_id=a.id WHERE p.email=? OR
-            (p.admin_id IS NULL AND a.id=(SELECT MIN(admin_id) FROM landlord_codes)) ORDER BY a.id LIMIT 1');
-        $stmt->bind_param('s',$email);
-        $stmt->execute();
-        $row = $stmt->get_result()->fetch_assoc();
-    } else {
-        $q = $db->prepare('SELECT resident FROM resident_routes WHERE email=? AND workspace=?');
-        $q->execute([$email,$workspace]);
-        $id = (int)$q->fetchColumn();
-        $stmt = $conn->prepare('SELECT username FROM users WHERE id=? AND LOWER(TRIM(email))=?');
-        $stmt->bind_param('is',$id,$email);
-        $stmt->execute();
-        $row = $stmt->get_result()->fetch_assoc();
+    $username = local_auth_username($conn,$email,$path === '/admin/login.php' ? 'admin' : 'resident');
+    if (!$username) {
+        header('Location: '.getenv('RMS_WORKSPACE_DIRECTORY_URL').'/sign-in.php?mode=failed'.($path==='/login.php'?'&role=resident':''),true,303);
+        exit;
     }
-    if (!$row) { http_response_code(403); exit; }
     if (session_status() !== PHP_SESSION_ACTIVE) session_start();
     // Switching accounts must not inherit the previous dashboard session.
     $_SESSION = [];
     session_regenerate_id(true);
-    $_POST['username'] = $row['username'];
+    $_POST['username'] = $username;
     $_POST['csrf'] = getCsrfToken();
     define('LOCAL_EMAIL_LOGIN',true);
 }

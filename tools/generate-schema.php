@@ -8,7 +8,7 @@ $schema = [
 ];
 
 // 1. Get all tables
-$tables_result = mysqli_query($conn, "SHOW TABLES");
+$tables_result = $conn->query("SHOW TABLES");
 while ($table_row = mysqli_fetch_array($tables_result)) {
     $table_name = $table_row[0];
     $schema['tables'][$table_name] = [
@@ -18,7 +18,7 @@ while ($table_row = mysqli_fetch_array($tables_result)) {
     ];
 
     // 2. Get columns for this table
-    $columns_result = mysqli_query($conn, "SHOW COLUMNS FROM `$table_name`");
+    $columns_result = $conn->query("SHOW COLUMNS FROM `$table_name`");
     while ($col = mysqli_fetch_assoc($columns_result)) {
         // Construct the column definition for ALTER TABLE
         $def = $col['Type'];
@@ -48,7 +48,7 @@ while ($table_row = mysqli_fetch_array($tables_result)) {
     }
 
     // 3. Get exact CREATE TABLE statement for complete table generation
-    $create_result = mysqli_query($conn, "SHOW CREATE TABLE `$table_name`");
+    $create_result = $conn->query("SHOW CREATE TABLE `$table_name`");
     $create_row = mysqli_fetch_array($create_result);
     $schema['tables'][$table_name]['create_statement'] = $create_row[1];
 }

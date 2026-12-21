@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'], $_POST['id']
 $accounting_committed = false;
         try {
         accounting_query($conn, 'START TRANSACTION');
-        $q = mysqli_query($conn, "SELECT pn.*, u.email as user_email, u.name as user_name FROM payment_notifications pn JOIN users u ON pn.user_id = u.id WHERE pn.id = $id FOR UPDATE");
+        $q = $conn->query("SELECT pn.*, u.email as user_email, u.name as user_name FROM payment_notifications pn JOIN users u ON pn.user_id = u.id WHERE pn.id = $id FOR UPDATE");
         $notif = mysqli_fetch_assoc($q);
         
         if ($notif && $notif['status'] == 'Pending') {
@@ -36,14 +36,14 @@ $accounting_committed = false;
                 
                 // Strict Pre-Check: Prevent double-processing if UTR already exists in payments
                 if (!empty($p_tx) && $p_pmode !== 'Cash') {
-                    $chk_dup = mysqli_query($conn, "SELECT id FROM payments WHERE transaction_id = '$p_tx'");
+                    $chk_dup = $conn->query("SELECT id FROM payments WHERE transaction_id = '$p_tx'");
                     if (mysqli_num_rows($chk_dup) > 0) {
                         $error = "Strict Validation Failed: The Transaction ID / UTR ($p_tx) has already been processed and recorded in the system. Please reject this duplicate notification.";
                     }
                 }
                 
                 if (empty($error)) {
-                    $upd_status = mysqli_query($conn, "UPDATE payment_notifications SET status='Approved', admin_note='$admin_note', verified_by='$admin_user', verified_at=NOW() WHERE id=$id AND status='Pending'");
+                    $upd_status = $conn->query("UPDATE payment_notifications SET status='Approved', admin_note='$admin_note', verified_by='$admin_user', verified_at=NOW() WHERE id=$id AND status='Pending'");
                 
                 if ($upd_status && mysqli_affected_rows($conn) > 0) {
                     require_once "allocate_payment.php";
@@ -84,7 +84,7 @@ $accounting_committed = false;
                     
                     // App notification
                     $msg_safe = mysqli_real_escape_string($conn, "Your payment of ₹" . format_inr($notif['amount'], 2) . " (Ref: {$notif['transaction_id']}) has been approved.");
-                    mysqli_query($conn, "INSERT INTO app_notifications (user_id, title, message, type) VALUES ({$notif['user_id']}, 'Payment Approved', '$msg_safe', 'payment_verified')");
+                    $conn->query("INSERT INTO app_notifications (user_id, title, message, type) VALUES ({$notif['user_id']}, 'Payment Approved', '$msg_safe', 'payment_verified')");
 
                 } else {
                     $error = "Failed to approve payment: " . mysqli_error($conn);
@@ -92,7 +92,7 @@ $accounting_committed = false;
                 } // End of if (empty($error))
                 
             } elseif ($action == 'reject') {
-                $upd_status = mysqli_query($conn, "UPDATE payment_notifications SET status='Rejected', admin_note='$admin_note', verified_by='$admin_user', verified_at=NOW() WHERE id=$id AND status='Pending'");
+                $upd_status = $conn->query("UPDATE payment_notifications SET status='Rejected', admin_note='$admin_note', verified_by='$admin_user', verified_at=NOW() WHERE id=$id AND status='Pending'");
                 if ($upd_status && mysqli_affected_rows($conn) > 0) {
                     $safe_tx = htmlspecialchars($notif['transaction_id']);
                     $success = "Payment #{$safe_tx} rejected.";
@@ -168,7 +168,7 @@ if ($f_sort == 'oldest') {
     $order = " ORDER BY pn.created_at DESC";
 }
 
-$count_res = mysqli_query($conn, "SELECT COUNT(pn.id) as c " . $base_query);
+$count_res = $conn->query("SELECT COUNT(pn.id) as c " . $base_query);
 $total_records = $count_res ? mysqli_fetch_assoc($count_res)['c'] : 0;
 $total_pages = ceil($total_records / $limit);
 if ($total_pages < 1) $total_pages = 1;
@@ -179,7 +179,7 @@ $offset = ($page - 1) * $limit;
 $sql = "SELECT pn.*, u.name as renter_name, u.room_no " . $base_query . $order . " LIMIT $limit OFFSET $offset";
 
 $notifs = [];
-$res = mysqli_query($conn, $sql);
+$res = $conn->query($sql);
 if ($res) {
     while($row = mysqli_fetch_assoc($res)){
         $notifs[] = $row;
@@ -539,10 +539,10 @@ include "sidebar.php";
     
     <?php
     // Fetch KPI stats
-    $kpi_total = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as c FROM payment_notifications"))['c'] ?? 0;
-    $kpi_pending = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as c FROM payment_notifications WHERE status='Pending'"))['c'] ?? 0;
-    $kpi_approved = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as c FROM payment_notifications WHERE status='Approved'"))['c'] ?? 0;
-    $kpi_rejected = mysqli_fetch_assoc(mysqli_query($conn, "SELECT COUNT(*) as c FROM payment_notifications WHERE status='Rejected'"))['c'] ?? 0;
+    $kpi_total = mysqli_fetch_assoc($conn->query("SELECT COUNT(*) as c FROM payment_notifications"))['c'] ?? 0;
+    $kpi_pending = mysqli_fetch_assoc($conn->query("SELECT COUNT(*) as c FROM payment_notifications WHERE status='Pending'"))['c'] ?? 0;
+    $kpi_approved = mysqli_fetch_assoc($conn->query("SELECT COUNT(*) as c FROM payment_notifications WHERE status='Approved'"))['c'] ?? 0;
+    $kpi_rejected = mysqli_fetch_assoc($conn->query("SELECT COUNT(*) as c FROM payment_notifications WHERE status='Rejected'"))['c'] ?? 0;
     ?>
 
     <!-- Header Banner -->
@@ -758,7 +758,7 @@ include "sidebar.php";
                             if ($isTotal) {
                                 $u_id_pv = (int)$n['user_id'];
                                 $amt_pv = (float)$n['amount'];
-                                $eq_pv = mysqli_fetch_assoc(mysqli_query($conn, "SELECT amount, rent_amount, maintenance, dues FROM electricity WHERE user_id=$u_id_pv AND (total_amount=$amt_pv OR (rent_amount+maintenance+dues)=$amt_pv OR status='Paid') ORDER BY id DESC LIMIT 1"));
+                                $eq_pv = mysqli_fetch_assoc($conn->query("SELECT amount, rent_amount, maintenance, dues FROM electricity WHERE user_id=$u_id_pv AND (total_amount=$amt_pv OR (rent_amount+maintenance+dues)=$amt_pv OR status='Paid') ORDER BY id DESC LIMIT 1"));
                                 if ($eq_pv && (float)$eq_pv['amount'] > 0 && $amt_pv > ((float)$eq_pv['rent_amount'] + (float)$eq_pv['maintenance'] + (float)$eq_pv['dues']) + 0.5) {
                                     $bType = 'Rent + Main. + Electricity';
                                 } else {
@@ -778,10 +778,10 @@ include "sidebar.php";
                                 // Try to fetch from rent/electricity table
                                 $bid = (int)$n['bill_id'];
                                 if ($n['bill_type'] == 'rent') {
-                                    $mr = mysqli_fetch_assoc(mysqli_query($conn, "SELECT month FROM rent WHERE id=$bid"));
+                                    $mr = mysqli_fetch_assoc($conn->query("SELECT month FROM rent WHERE id=$bid"));
                                     if ($mr && !empty($mr['month'])) $disp_month = date('M Y', strtotime($mr['month'] . '-01'));
                                 } elseif ($n['bill_type'] == 'electricity' || $n['bill_type'] == 'elec_rent') {
-                                    $mr = mysqli_fetch_assoc(mysqli_query($conn, "SELECT month FROM electricity WHERE id=$bid"));
+                                    $mr = mysqli_fetch_assoc($conn->query("SELECT month FROM electricity WHERE id=$bid"));
                                     if ($mr && !empty($mr['month'])) $disp_month = date('M Y', strtotime($mr['month'] . '-01'));
                                 }
                             }
