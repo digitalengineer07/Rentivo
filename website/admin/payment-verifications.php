@@ -16,6 +16,7 @@ $error = '';
 // Handle Approve / Reject Actions
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'], $_POST['id'])) {
     if (!verifyCsrfToken($_POST['csrf'] ?? '')) {
+        http_response_code(403);
         $error = "Invalid CSRF token.";
     } else {
         $id = (int)$_POST['id'];
@@ -23,22 +24,31 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'], $_POST['id']
         $admin_note = e($conn, $_POST['admin_note'] ?? '');
         
         require_once __DIR__ . '/allocate_payment.php';
-$accounting_committed = false;
+        $accounting_committed = false;
         try {
+        // Match the resident-first lock order used by settlement and claim creation.
+        $claim = accounting_query($conn,"SELECT user_id FROM payment_notifications WHERE id=$id")->fetch_assoc();
+        if (!$claim) throw new InvalidArgumentException('Payment request not found.');
+        $owner = (int)$claim['user_id'];
         accounting_query($conn, 'START TRANSACTION');
+        accounting_query($conn,"SELECT id FROM users WHERE id=$owner FOR UPDATE");
         $q = $conn->query("SELECT pn.*, u.email as user_email, u.name as user_name FROM payment_notifications pn JOIN users u ON pn.user_id = u.id WHERE pn.id = $id FOR UPDATE");
         $notif = mysqli_fetch_assoc($q);
         
-        if ($notif && $notif['status'] == 'Pending') {
+        if ($notif && (int)$notif['user_id'] === $owner && $notif['status'] == 'Pending') {
+            $email_name = htmlspecialchars($notif['user_name'], ENT_QUOTES, 'UTF-8');
             if ($action == 'approve') {
                 $p_tx = mysqli_real_escape_string($conn, $notif['transaction_id']);
                 $p_pmode = !empty($notif['payment_method']) ? $notif['payment_method'] : 'UPI';
+                if (!in_array($p_pmode, ['UPI','Cash','Bank Transfer'], true)) {
+                    throw new InvalidArgumentException('Reject this request and ask the resident to use a supported payment method.');
+                }
                 
                 // Strict Pre-Check: Prevent double-processing if UTR already exists in payments
                 if (!empty($p_tx) && $p_pmode !== 'Cash') {
                     $chk_dup = $conn->query("SELECT id FROM payments WHERE transaction_id = '$p_tx'");
                     if (mysqli_num_rows($chk_dup) > 0) {
-                        $error = "Strict Validation Failed: The Transaction ID / UTR ($p_tx) has already been processed and recorded in the system. Please reject this duplicate notification.";
+                        $error = "This transaction reference has already been recorded. Please reject the duplicate request.";
                     }
                 }
                 
@@ -78,8 +88,10 @@ $accounting_committed = false;
                     // Send email
                     if (!empty($notif['user_email'])) {
                         $sub = "Payment Approved - " . HOUSE_NAME;
-                        $msg = "Hello {$notif['user_name']},<br><br>Your payment of ₹" . format_inr($notif['amount'], 2) . " (Ref: {$notif['transaction_id']}) has been approved.<br><br>Thank you!";
-                        @sendEmail($notif['user_email'], $sub, $msg);
+                        $msg = "Hello $email_name,<br><br>Your payment of ₹" . format_inr($notif['amount'], 2) . " (Ref: $safe_tx) has been approved.<br><br>Thank you!";
+                        if (!sendEmail($notif['user_email'], $sub, $msg)) {
+                            $success .= ' The notification email could not be sent.';
+                        }
                     }
                     
                     // App notification
@@ -87,7 +99,7 @@ $accounting_committed = false;
                     $conn->query("INSERT INTO app_notifications (user_id, title, message, type) VALUES ({$notif['user_id']}, 'Payment Approved', '$msg_safe', 'payment_verified')");
 
                 } else {
-                    $error = "Failed to approve payment: " . mysqli_error($conn);
+                    throw new RuntimeException('Failed to approve payment: ' . mysqli_error($conn));
                 }
                 } // End of if (empty($error))
                 
@@ -96,22 +108,27 @@ $accounting_committed = false;
                 if ($upd_status && mysqli_affected_rows($conn) > 0) {
                     $safe_tx = htmlspecialchars($notif['transaction_id']);
                     $success = "Payment #{$safe_tx} rejected.";
+                    accounting_query($conn, 'COMMIT');
+                    $accounting_committed = true;
                     
                     if (!empty($notif['user_email'])) {
                         $sub = "Payment Rejected - " . HOUSE_NAME;
-                        $msg = "Hello {$notif['user_name']},<br><br>Your payment of Rs. {$notif['amount']} (Ref: {$notif['transaction_id']}) was rejected.<br><br>Reason: $admin_note<br><br>Please contact admin.";
-                        @sendEmail($notif['user_email'], $sub, $msg);
+                        $reason = htmlspecialchars($_POST['admin_note'] ?? '', ENT_QUOTES, 'UTF-8');
+                        $msg = "Hello $email_name,<br><br>Your payment of Rs. {$notif['amount']} (Ref: $safe_tx) was rejected.<br><br>Reason: $reason<br><br>Please contact admin.";
+                        if (!sendEmail($notif['user_email'], $sub, $msg)) {
+                            $success .= ' The notification email could not be sent.';
+                        }
                     }
                 } else {
-                    $error = "Failed to reject payment: " . mysqli_error($conn);
+                    throw new RuntimeException('Failed to reject payment: ' . mysqli_error($conn));
                 }
             }
         }
-        accounting_query($conn, 'COMMIT');
+        if (!$accounting_committed) accounting_query($conn, 'COMMIT');
         } catch (Throwable $failure) {
             mysqli_rollback($conn);
             error_log($failure->getMessage());
-            $error = $accounting_committed ? 'Payment saved, but notification delivery failed.' : 'Payment approval failed. No accounting changes were saved.';
+            $error = $accounting_committed ? 'Decision saved, but notification delivery failed.' : 'Payment decision failed. No accounting changes were saved.';
             $success = '';
         }
     }

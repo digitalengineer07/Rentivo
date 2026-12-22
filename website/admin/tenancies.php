@@ -35,10 +35,16 @@ try {
                 }
                 break;
             case 'collect':
+                if (($_POST['confirmed'] ?? '') !== '1') throw new InvalidArgumentException('Confirm cash was received.');
                 $receipt = payment_form_reference('EXIT-');
                 accounting_atomic($conn, function () use ($conn,$id,$receipt) {
-                    $resident = accounting_query($conn,"SELECT status FROM users WHERE id=$id FOR UPDATE")->fetch_assoc();
+                    $resident = accounting_query($conn,"SELECT status,move_out_date FROM users WHERE id=$id FOR UPDATE")->fetch_assoc();
                     if (!$resident || $resident['status'] !== 'inactive') throw new InvalidArgumentException('Check the former resident.');
+                    if (tenancy_pending_claim($conn,$id,true)) throw new InvalidArgumentException('Resolve pending payments before collecting a shortfall.');
+                    $last = accounting_query($conn,"SELECT month FROM electricity WHERE user_id=$id ORDER BY id DESC LIMIT 1 FOR UPDATE")->fetch_assoc();
+                    if (!$last || accounting_month($last['month']) !== substr($resident['move_out_date'],0,7)) {
+                        throw new InvalidArgumentException('Complete departure billing before collecting a shortfall.');
+                    }
                     $due = accounting_balances($conn,$id)['net_paise'] - accounting_deposit_paid($conn,$id);
                     if ($due <= 0 || $due !== accounting_paise($_POST['received'])) {
                         throw new InvalidArgumentException('Balance changed. Review the statement first.');
@@ -159,11 +165,13 @@ $former = accounting_query($conn,"SELECT u.id,u.name,u.room_no,u.move_out_date,p
 <label>Agreed deductions (₹)<input type="number" name="charges" value="0" min="0" step=".01" required></label>
 <label>Reason<input name="reason" maxlength="200"></label>
 <button name="action" value="final" class="btn-primary">Issue final bill</button></form></details>
+<?php elseif (tenancy_pending_claim($conn,$id)): ?>
+<p><a href="payment-verifications.php">Review pending payments</a> before collecting or refunding money.</p>
 <?php elseif ($refund < 0): ?>
 <form method="post"><?= $csrf ?><input type="hidden" name="resident" value="<?= $id ?>">
 <input type="hidden" name="payment_request_id" value="<?= payment_form_nonce() ?>">
 <input type="hidden" name="received" value="<?= accounting_decimal(-$refund) ?>">
-<label><input type="checkbox" required>Received ₹<?= accounting_decimal(-$refund) ?> in cash</label>
+<label><input type="checkbox" name="confirmed" value="1" required>Received ₹<?= accounting_decimal(-$refund) ?> in cash</label>
 <button class="btn-primary" name="action" value="collect">Record shortfall payment</button></form>
 <?php else: ?>
 <form method="post"><?= $csrf ?><input type="hidden" name="resident" value="<?= $id ?>">

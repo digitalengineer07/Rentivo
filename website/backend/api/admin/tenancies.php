@@ -31,6 +31,7 @@ try {
             $deposit = accounting_deposit_paid($conn,$id);
             $last = accounting_query($conn,"SELECT month FROM electricity WHERE user_id=$id ORDER BY id DESC LIMIT 1")->fetch_assoc();
             $row['needs_bill'] = !$last || accounting_month($last['month']) !== substr($row['move_out_date'],0,7);
+            $row['pending_claim'] = tenancy_pending_claim($conn,$id);
             $row['deposit'] = accounting_decimal($deposit);
             $row['wallet'] = accounting_decimal($balance['credit_paise']);
             $row['applied'] = accounting_decimal($balance['gross_paise']);

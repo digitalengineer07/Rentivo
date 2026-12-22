@@ -6,10 +6,13 @@ import axios, { profileImageSource, serverUrl } from '../api';
 
 const { width } = Dimensions.get('window');
 
+const { cashTrend } = require('../billingAmounts');
+
 const AdminDashboardScreen = ({ navigation }) => {
   const [stats, setStats] = useState({
     totalRevenue: 0,
-    trendRevenue: 0,
+    trendRevenue: null,
+    cashReceived: 0,
     rentCollected: 0,
     trendRent: 0,
     totalDues: 0,
@@ -46,7 +49,7 @@ const AdminDashboardScreen = ({ navigation }) => {
           <View style={[styles.kpiIconBox, { backgroundColor: bgColor }]}>
             <Ionicons name={iconName} size={22} color={iconColor} />
           </View>
-          {trend !== undefined && (
+          {Number.isFinite(trend) && (
             <View style={[styles.kpiTrendBox, { backgroundColor: trend >= 0 ? '#DCFCE7' : '#FEE2E2' }]}>
               <Ionicons name={trend >= 0 ? "trending-up" : "trending-down"} size={14} color={trend >= 0 ? '#16A34A' : '#DC2626'} />
               <Text style={[styles.kpiTrendText, { color: trend >= 0 ? '#16A34A' : '#DC2626' }]}>
@@ -88,7 +91,7 @@ const AdminDashboardScreen = ({ navigation }) => {
           </TouchableOpacity>
         </View>
 
-        {/* --- Top Dashboard Card (Total Revenue / Main Metric) --- */}
+        {/* --- Top Dashboard Card (Cash receipts) --- */}
         <LinearGradient
           colors={['#4F46E5', '#6366F1']}
           start={{ x: 0, y: 0 }}
@@ -96,15 +99,15 @@ const AdminDashboardScreen = ({ navigation }) => {
           style={styles.mainCard}
         >
           <View style={styles.mainCardHeader}>
-            <Text style={styles.mainCardTitle}>Total Revenue</Text>
+            <Text style={styles.mainCardTitle}>Cash Received</Text>
             <TouchableOpacity>
               <Ionicons name="ellipsis-horizontal" size={20} color="#fff" />
             </TouchableOpacity>
           </View>
           <Text style={styles.mainCardAmount}>
-            {isLoading ? <ActivityIndicator color="#fff" size="small" /> : `₹${(stats.totalRevenue || 0).toLocaleString('en-IN')}`}
+            {isLoading ? <ActivityIndicator color="#fff" size="small" /> : `₹${(stats.cashReceived || 0).toLocaleString('en-IN')}`}
           </Text>
-          <Text style={styles.mainCardSubtitle}>+12.5% from last month</Text>
+          <Text style={styles.mainCardSubtitle}>{isLoading ? '' : cashTrend(stats.trendCash)}</Text>
           
           <View style={styles.waveGraphic} />
         </LinearGradient>
@@ -115,8 +118,12 @@ const AdminDashboardScreen = ({ navigation }) => {
           {renderKpiCard("Total Dues", stats.totalDues, "All Residents", "alert-circle", "#DC2626", "#FEE2E2", stats.trendDues, true, "#DC2626")}
           {renderKpiCard(`Electricity Paid (${stats.currentMonthName})`, stats.electricityPaid, "This Month", "flash", "#2563EB", "#DBEAFE", stats.trendElectricity)}
           {renderKpiCard("Pending Queries", stats.maintenance, "Need Attention", "chatbubble-ellipses", "#EA580C", "#FFEDD5", undefined, false)}
-          {renderKpiCard("Total Revenue", stats.totalRevenue, "All Time", "stats-chart", "#7C3AED", "#EDE9FE", stats.trendRevenue)}
-          {renderKpiCard("Total Residents", stats.residents, "Active Residents", "people", "#16A34A", "#DCFCE7", undefined, false)}
+          {renderKpiCard("Applied to Bills", stats.totalRevenue, "All Time", "stats-chart", "#7C3AED", "#EDE9FE", stats.trendRevenue)}
+          {renderKpiCard("Deposit Receipts", stats.depositReceipts, "All Time", "lock-closed", "#2563EB", "#DBEAFE")}
+          {renderKpiCard("Wallet Credit", stats.walletBalance, "Unused balance", "wallet", "#7C3AED", "#EDE9FE")}
+          {stats.settlementRefunds > 0 && renderKpiCard("Refunds", stats.settlementRefunds, "Move-out settlements", "return-up-back", "#DC2626", "#FEE2E2")}
+          {stats.settlementRefunds > 0 && renderKpiCard("Net Cash", stats.netCash, "After refunds", "wallet", "#16A34A", "#DCFCE7")}
+          {renderKpiCard("Active Residents", stats.residents, "Current tenancies", "people", "#16A34A", "#DCFCE7", undefined, false)}
         </View>
 
         {/* --- Quick Actions --- */}

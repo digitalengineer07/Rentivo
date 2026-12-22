@@ -29,36 +29,7 @@ function local_mail_config(): string {
     return dirname(getenv('RMS_LOCAL_OUTBOX')).DIRECTORY_SEPARATOR.'smtp.json';
 }
 
-function local_send_code(string $email, string $code): void {
-    require_once __DIR__.'/../website/libs/PHPMailer/Exception.php';
-    require_once __DIR__.'/../website/libs/PHPMailer/SMTP.php';
-    require_once __DIR__.'/../website/libs/PHPMailer/PHPMailer.php';
-    $config = json_decode(file_get_contents(local_mail_config()), true, 8, JSON_THROW_ON_ERROR);
-    $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
-    $mail->isSMTP();
-    $mail->Timeout = 8;
-    $mail->Host = $config['host'] ?? '';
-    $mail->Port = (int)($config['port'] ?? 587);
-    if (!filter_var($mail->Host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
-        throw new RuntimeException('Invalid SMTP host.');
-    }
-    if ($mail->Host === '127.0.0.1' && !defined('RENTIVO_HOSTED')) {
-        $mail->SMTPAutoTLS = false;
-    } else {
-        if (!in_array($mail->Port,[465,587],true) || empty($config['username']) || empty($config['password'])) {
-            throw new RuntimeException('Missing SMTP credentials.');
-        }
-        $mail->SMTPAuth = true;
-        $mail->SMTPSecure = $mail->Port === 465 ? 'ssl' : 'tls';
-        $mail->Username = $config['username'];
-        $mail->Password = $config['password'];
-    }
-    $mail->setFrom($config['from'] ?? $mail->Username, 'MalikSync');
-    $mail->addAddress($email);
-    $mail->Subject = 'Verify your MalikSync email';
-    $mail->Body = "Your MalikSync verification code is $code. It expires in 10 minutes.\n\nIf you did not request this code, ignore this email.";
-    $mail->send();
-}
+require_once __DIR__.'/../website/backend/includes/smtp_mailer.php';
 
 function local_challenge(string $email, &$delivery = null, bool $recovery = false): string {
     $email = strtolower(trim($email));
@@ -67,7 +38,7 @@ function local_challenge(string $email, &$delivery = null, bool $recovery = fals
     $id = bin2hex(random_bytes(20));
     $code = sprintf('%06d',random_int(0,999999));
     $path = getenv('RMS_LOCAL_OUTBOX').DIRECTORY_SEPARATOR.$id.'.txt';
-    workspace_registry_write(function ($db) use ($email,$id,$code) {
+    workspace_registry_write(function ($db) use ($email,$id,$code,$recovery) {
         if (defined('RENTIVO_HOSTED')) {
             $peer = hash('sha256',$_SERVER['REMOTE_ADDR']);
             $db->prepare('DELETE FROM otp_requests WHERE issued<=?')->execute([time()-900]);
@@ -82,12 +53,12 @@ function local_challenge(string $email, &$delivery = null, bool $recovery = fals
         $db->prepare('DELETE FROM verification WHERE issued<=?')->execute([time()-900]);
         $db->prepare('UPDATE verification SET attempts=5 WHERE email=?')->execute([$email]);
         $db->prepare('INSERT INTO verification(id,email,issued,digest) VALUES(?,?,?,?)')
-            ->execute([$id,$email,time(),password_hash($code,PASSWORD_DEFAULT)]);
+            ->execute([$id,$email,time(),($recovery ? 'recovery:' : '').password_hash($code,PASSWORD_DEFAULT)]);
     });
     $delivery = (defined('RENTIVO_HOSTED') || is_file(local_mail_config())) ? 'email' : 'outbox';
     try {
         if ($delivery === 'email') {
-            local_send_code($email,$code);
+            rms_email_code(local_mail_config(),$email,$code,$recovery);
         } elseif (file_put_contents($path,"To: $email\nMalikSync verification: $code\nExpires in 10 minutes.\n",LOCK_EX) === false) {
             throw new RuntimeException('Local delivery failed.');
         }
@@ -101,13 +72,15 @@ function local_challenge(string $email, &$delivery = null, bool $recovery = fals
     return $id;
 }
 
-function local_verify(string $id, string $code, bool $resident = false): array {
-    $email = workspace_registry_write(function ($db) use ($id,$code,$resident) {
+function local_verify(string $id, string $code, bool $resident = false, bool $recovery = false): array {
+    $email = workspace_registry_write(function ($db) use ($id,$code,$resident,$recovery) {
         $stmt = $db->prepare('SELECT * FROM verification WHERE id=? AND attempts<5 AND issued>?');
         $stmt->execute([$id,time()-600]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$row) return null;
-        if (!password_verify($code,$row['digest'])) {
+        if (str_starts_with($row['digest'], 'recovery:') !== $recovery) return null;
+        $digest = $recovery ? substr($row['digest'], strlen('recovery:')) : $row['digest'];
+        if (!preg_match('/^\d{6}$/D', $code) || !password_verify($code,$digest)) {
             $db->prepare('UPDATE verification SET attempts=attempts+1 WHERE id=?')->execute([$id]);
             return null;
         }

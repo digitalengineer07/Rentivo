@@ -562,6 +562,9 @@ $recent_transactions = $conn->query($unified_tx_sql);
             </div>
             <div class="kpi-value">₹<?php echo format_inr($total_revenue_total); ?></div>
             <div class="kpi-label">Cash Received</div>
+            <?php if ($financial['refund_paise'] > 0): ?>
+                <small>Refunded ₹<?= format_inr($financial['refund_paise']/100) ?> · Net ₹<?= format_inr($financial['net_cash_paise']/100) ?></small>
+            <?php endif; ?>
         </div>
         <div class="kpi-card hover-lift">
             <div class="kpi-header">

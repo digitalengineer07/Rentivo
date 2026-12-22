@@ -1,6 +1,7 @@
 <?php
 // admin/utils_mailer.php
-require_once __DIR__ . "/../db.php";
+// Callers load their own workspace connection. Sending mail alone needs no database.
+require_once __DIR__ . '/../backend/includes/smtp_mailer.php';
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\SMTP;
@@ -11,14 +12,21 @@ require_once __DIR__ . '/../libs/PHPMailer/PHPMailer.php';
 require_once __DIR__ . '/../libs/PHPMailer/SMTP.php';
 
 /**
- * Configure and return a new PHPMailer instance using Hostinger SMTP
+ * Use the same private settings as verification mail in shared workspaces.
  */
 function get_phpmailer_instance() {
-    $mail = new PHPMailer(true);
     try {
+        $shared = getenv('RMS_LOCAL_SHARED');
+        if ($shared || getenv('RMS_LOCAL_ACTIVATION') || defined('RENTIVO_HOSTED')) {
+            if (!$shared || !is_file($shared.'/smtp.json')) return null;
+            return rms_smtp_mailer($shared.'/smtp.json', 'MalikSync Administration');
+        }
+        // Preserve standalone sites using the original credential file.
+        $mail = new PHPMailer(true);
+        $mail->CharSet = 'UTF-8';
         $mail->isSMTP();
         // Load credentials from ignored file to prevent leaks
-        require_once __DIR__ . '/../smtp_credentials.php';
+        require __DIR__ . '/../smtp_credentials.php';
 
         $mail->Host       = 'smtp.hostinger.com';
         $mail->SMTPAuth   = true;
@@ -30,8 +38,8 @@ function get_phpmailer_instance() {
         // Set default sender
         $mail->setFrom($SMTP_USER, 'MalikSync Administration');
         return $mail;
-    } catch (Exception $e) {
-        error_log("Mailer configuration failed: {$mail->ErrorInfo}");
+    } catch (Throwable $e) {
+        error_log('Mailer configuration failed: '.get_class($e));
         return null;
     }
 }
@@ -40,7 +48,6 @@ function get_phpmailer_instance() {
  * Sends a notification when a new bill is generated.
  */
 function send_new_bill_notification($to_email, $renter_name, $bill_month, $amount_due) {
-    if (getenv('RMS_LOCAL_ACTIVATION')) return false;
     if (empty($to_email)) return false;
 
     $mail = get_phpmailer_instance();
@@ -108,7 +115,6 @@ function send_new_bill_notification($to_email, $renter_name, $bill_month, $amoun
  * Sends a professional HTML email reminder to a renter.
  */
 function send_payment_reminder_email($to_email, $renter_name, $overdue_bills, $amount_due, $pdf_file_path = null) {
-    if (getenv('RMS_LOCAL_ACTIVATION')) return false;
     if (empty($to_email)) return false;
 
     $mail = get_phpmailer_instance();
@@ -189,7 +195,6 @@ function log_reminder($conn, $user_id, $bill_id, $bill_type, $month, $type = 'Au
  * Sends a password reset OTP email.
  */
 function send_password_reset_otp($to_email, $renter_name, $otp) {
-    if (getenv('RMS_LOCAL_ACTIVATION')) return false;
     if (empty($to_email)) return false;
 
     $subject = "Password Reset Verification Code - MalikSync";
@@ -229,18 +234,13 @@ function send_password_reset_otp($to_email, $renter_name, $otp) {
     </html>
     ";
 
-    $headers  = "MIME-Version: 1.0\r\n";
-    $headers .= "Content-type: text/html; charset=iso-8859-1\r\n";
-    $headers .= "From: MalikSync <madhavkunj@succorkart.in>\r\n";
-
-    return @mail($to_email, $subject, $message, $headers);
+    return rms_send_html($to_email, $subject, $message);
 }
 
 /**
  * Sends a receipt notice. Private documents are opened after dashboard sign-in.
  */
 function send_payment_receipt_email($to_email, $renter_name, $details, $amount_paid, $pdf_file_path = null) {
-    if (getenv('RMS_LOCAL_ACTIVATION')) return false;
     if (empty($to_email)) return false;
 
     $subject = "Payment Receipt - MalikSync";
@@ -292,21 +292,7 @@ function send_payment_receipt_email($to_email, $renter_name, $details, $amount_p
     </html>
     ";
 
-    $boundary = md5(time());
-
-    $headers  = "From: MalikSync <madhavkunj@succorkart.in>\r\n";
-    $headers .= "MIME-Version: 1.0\r\n";
-    $headers .= "Content-Type: multipart/mixed; boundary=\"" . $boundary . "\"\r\n";
-
-    // Build the email body
-    $body = "--" . $boundary . "\r\n";
-    $body .= "Content-Type: text/html; charset=iso-8859-1\r\n";
-    $body .= "Content-Transfer-Encoding: 7bit\r\n\r\n";
-    $body .= $message . "\r\n\r\n";
-
-    $body .= "--" . $boundary . "--";
-
-    return @mail($to_email, $subject, $body, $headers);
+    return rms_send_html($to_email, $subject, $message);
 }
 
 /**
@@ -516,19 +502,26 @@ function send_move_out_thank_you_email($to_email, $renter_name) {
 /**
  * Generic email sender function wrapper for system notifications
  */
-function sendEmail($to_email, $subject, $msg) {
-    if (getenv('RMS_LOCAL_ACTIVATION')) return false;
+function rms_send_html($to_email, $subject, $html_body) {
     if (empty($to_email)) return false;
-
     $mail = get_phpmailer_instance();
     if (!$mail) return false;
-
     try {
         $mail->addAddress($to_email);
         $mail->Subject = $subject;
         $mail->isHTML(true);
+        $mail->Body = $html_body;
+        $plain = preg_replace('~<head>.*?</head>~is', '', $html_body);
+        $mail->AltBody = trim(html_entity_decode(strip_tags(str_replace('<br>', "\n", $plain)), ENT_QUOTES, 'UTF-8'));
+        return $mail->send();
+    } catch (Throwable $e) {
+        error_log('Notification delivery failed: '.get_class($e));
+        return false;
+    }
+}
 
-        $html_body = "
+function sendEmail($to_email, $subject, $msg) {
+    $html_body = "
         <html>
         <head>
         <meta name='viewport' content='width=device-width, initial-scale=1.0'>
@@ -558,13 +551,24 @@ function sendEmail($to_email, $subject, $msg) {
         </html>
         ";
 
-        $mail->Body = $html_body;
-        $mail->AltBody = strip_tags(str_replace('<br>', "\n", $msg));
-
-        return $mail->send();
-    } catch (Exception $e) {
-        error_log("Failed to send generic email: " . $mail->ErrorInfo);
-        return false;
-    }
+    return rms_send_html($to_email, $subject, $html_body);
 }
-?>
+
+// Dispatch only for a newly committed receipt. Mail errors cannot undo payment.
+function payment_receipt_notice($conn, int $user, string $type, $amount, string $reference): string {
+    try {
+        $resident = accounting_query($conn, "SELECT email FROM users WHERE id=$user")->fetch_assoc();
+        if (empty($resident['email'])) return ' No receipt sent because the resident has no email address.';
+        $description = match ($type) {
+            'security_deposit' => 'Security deposit payment',
+            'advance' => 'Wallet payment',
+            default => 'Payment',
+        };
+        $value = accounting_decimal(accounting_paise($amount));
+        $message = "$description of ₹$value recorded. Receipt reference: ".htmlspecialchars($reference, ENT_QUOTES, 'UTF-8');
+        if (sendEmail($resident['email'], 'Payment Receipt - '.HOUSE_NAME, $message)) return '';
+    } catch (Throwable $failure) {
+        error_log('Receipt delivery failed: '.get_class($failure));
+    }
+    return ' The receipt email could not be sent.';
+}

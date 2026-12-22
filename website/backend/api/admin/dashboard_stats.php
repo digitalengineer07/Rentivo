@@ -39,10 +39,6 @@ if (!$decoded || !isset($decoded['id']) || $decoded['role'] !== 'admin') {
 }
 
 try {
-    // 1) Residents
-    $res_query = $conn->query("SELECT COUNT(*) as count FROM users");
-    $total_renters_count = $res_query ? (int)mysqli_fetch_assoc($res_query)['count'] : 0;
-
     // 2) Maintenance (Pending Queries)
     $mq_query = $conn->query("SELECT COUNT(*) as count FROM queries WHERE status='Pending'");
     $pending_queries = $mq_query ? (int)mysqli_fetch_assoc($mq_query)['count'] : 0;
@@ -64,11 +60,17 @@ try {
     $previous = accounting_report($conn, $prev_month_str);
     $growth = fn($now,$before) => $before ? (($now-$before)/abs($before))*100 : ($now ? 100 : 0);
     $rent_collected = $financial['applied']['rent_amount']/100;
-    $total_revenue = $financial['cash_paise']/100;
+    $total_renters_count = count($financial['active_users']);
+    // Applied invoice components exclude deposits and unapplied wallet funds.
+    $collections = static fn($report) => array_sum($report['applied']);
+    $total_revenue = $collections($financial)/100;
     $total_dues = $financial['net_paise']/100;
     $elec_paid_curr = $current['applied']['amount']/100;
     $trend_elec = $growth($current['applied']['amount'],$previous['applied']['amount']);
-    $trend_rev = $growth($current['cash_paise'],$previous['cash_paise']);
+    $trend_rev = $previous && $collections($previous) > 0
+        ? round($growth($collections($current),$collections($previous)), 1) : null;
+    $trend_cash = $previous['cash_paise'] > 0
+        ? round($growth($current['cash_paise'],$previous['cash_paise']), 1) : null;
     $trend_rent_collected = $growth($current['applied']['rent_amount'],$previous['applied']['rent_amount']);
     $trend_dues = $growth($current['gross_paise'],$previous['gross_paise']);
 
@@ -112,9 +114,14 @@ try {
         "status" => "success",
         "data" => [
             "totalRevenue" => $total_revenue,
-            "cashReceived" => $total_revenue,
-            "revenueBasis" => "Cash receipts, including deposits and advances",
-            "trendRevenue" => round($trend_rev, 1),
+            "cashReceived" => $financial['cash_paise']/100,
+            "settlementRefunds" => $financial['refund_paise']/100,
+            "netCash" => $financial['net_cash_paise']/100,
+            "depositReceipts" => $financial['deposit_receipts_paise']/100,
+            "walletBalance" => $financial['wallet_paise']/100,
+            "revenueBasis" => "Payments applied to invoices, excluding deposits and unused credit",
+            "trendRevenue" => $trend_rev,
+            "trendCash" => $trend_cash,
             "rentCollected" => $rent_collected,
             "trendRent" => round($trend_rent_collected, 1),
             "totalDues" => $total_dues,

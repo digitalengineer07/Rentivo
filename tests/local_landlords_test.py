@@ -1,5 +1,6 @@
 """Local signup integration. Only the empty schema is read from the development server."""
 from pathlib import Path
+from contextlib import contextmanager
 import json
 import os
 import re
@@ -89,7 +90,8 @@ def exercise():
     print('Three verified signups, automatic provisioning, OTP rejection and replay checks passed.')
 
 
-def smtp_signup():
+@contextmanager
+def loopback_smtp():
     import socketserver
     messages = []
 
@@ -112,21 +114,27 @@ def smtp_signup():
 
     with socketserver.TCPServer(('127.0.0.1',0),Inbox) as server:
         config = local.PRIVATE/'smtp.json'
+        assert not config.exists() and local.LOCAL[2] != '--port=3306'
         config.write_text(json.dumps(dict(host='127.0.0.1', port=server.server_address[1], **{'from':'sender@example.test'})))
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
-            client = build_opener(HTTPCookieProcessor())
-            url = DIRECTORY+'/sign-in.php?mode='
-            html = client.open(url+'create').read().decode()
-            csrf = re.search('name="csrf" value="([^"]+)"',html)[1]
-            for action, params in [('create',dict(create='1',email='smtp@example.test')), ('verify',dict(resend='1'))]:
-                result = client.open(url+action,urlencode(dict(csrf=csrf,**params)).encode()).read()
-                assert b'code sent to your email' in result, result[-1400:]
-            assert len(messages)==2 and all(re.search(rb'code is [0-9]{6}',m) for m in messages)
-            print('Loopback SMTP delivery and resend passed.')
+            yield messages
         finally:
             config.unlink()
             server.shutdown()
+
+
+def smtp_signup():
+    with loopback_smtp() as messages:
+        client = build_opener(HTTPCookieProcessor())
+        url = DIRECTORY+'/sign-in.php?mode='
+        html = client.open(url+'create').read().decode()
+        csrf = re.search('name="csrf" value="([^"]+)"',html)[1]
+        for action, params in [('create',dict(create='1',email='smtp@example.test')), ('verify',dict(resend='1'))]:
+            result = client.open(url+action,urlencode(dict(csrf=csrf,**params)).encode()).read()
+            assert b'code sent to your email' in result, result[-1400:]
+        assert len(messages)==2 and all(re.search(rb'code is [0-9]{6}',m) for m in messages)
+        print('Loopback SMTP delivery and resend passed.')
 
 
 def web_signup():

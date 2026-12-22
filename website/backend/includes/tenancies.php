@@ -46,6 +46,11 @@ function tenancy_final_invoice($conn, int $id, array $form): void {
     });
 }
 
+function tenancy_pending_claim($conn, int $id, bool $lock = false): bool {
+    return accounting_query($conn,"SELECT id FROM payment_notifications WHERE user_id=$id AND status='Pending' LIMIT 1"
+        . ($lock ? ' FOR UPDATE' : ''))->num_rows > 0;
+}
+
 function tenancy_settle($conn, int $id, int $actor, string $reference, int $expectedRefund, int $expectedApplied): void {
     accounting_atomic($conn, function () use ($conn,$id,$actor,$reference,$expectedRefund,$expectedApplied) {
         $user = accounting_query($conn,"SELECT * FROM users WHERE id=$id FOR UPDATE")->fetch_assoc();
@@ -59,7 +64,7 @@ function tenancy_settle($conn, int $id, int $actor, string $reference, int $expe
         if (!$last || accounting_month($last['month']) !== substr($user['move_out_date'],0,7)) {
             throw new InvalidArgumentException('Complete billing through the departure month first.');
         }
-        if (accounting_query($conn,"SELECT id FROM payment_notifications WHERE user_id=$id AND status='Pending' LIMIT 1 FOR UPDATE")->num_rows) {
+        if (tenancy_pending_claim($conn,$id,true)) {
             throw new InvalidArgumentException('Resolve pending payments before closing.');
         }
         $audit = AccountingReconciler::reconcileRenter($conn,$id);
@@ -84,7 +89,15 @@ function tenancy_settle($conn, int $id, int $actor, string $reference, int $expe
         [$d,$w,$a,$r] = array_map('accounting_decimal',[$deposit,$wallet,$due,$refund]);
         $bank = $refund ? $reference : null;
         $stmt->bind_param('isssssi',$id,$d,$w,$a,$r,$bank,$actor);
-        if (!$stmt->execute()) throw new RuntimeException('Settlement could not be stored.');
+        try {
+            if (!$stmt->execute()) {
+                if ($stmt->errno === 1062) throw new InvalidArgumentException('This settlement or refund reference is already recorded.');
+                throw new RuntimeException('Settlement could not be stored.');
+            }
+        } catch (mysqli_sql_exception $failure) {
+            if ($failure->getCode() !== 1062) throw $failure;
+            throw new InvalidArgumentException('This settlement or refund reference is already recorded.');
+        }
         accounting_event($conn,'settlement',$id,$ref,['deposit'=>$d,'wallet'=>$w,'applied'=>$a,'refund'=>$r,'reference'=>$bank]);
         if (!AccountingReconciler::reconcileRenter($conn,$id)['is_balanced'] || accounting_balances($conn,$id)['gross_paise']) {
             throw new RuntimeException('Settlement reconciliation failed.');
@@ -124,9 +137,11 @@ function tenancy_action($conn, array $form, int $actor): void {
             tenancy_final_invoice($conn,$id,$form);
             break;
         case 'settle':
-            if (empty($form['confirmed'])) throw new InvalidArgumentException('Confirm the settlement.');
-            tenancy_settle($conn,$id,$actor,$form['reference'],
-                accounting_paise($form['refund']),accounting_paise($form['applied']));
+            if (!in_array($form['confirmed'] ?? null, [true, 1, '1', 'on'], true)) {
+                throw new InvalidArgumentException('Confirm the settlement.');
+            }
+            tenancy_settle($conn,$id,$actor,$form['reference'] ?? '',
+                accounting_paise($form['refund'] ?? ''),accounting_paise($form['applied'] ?? ''));
             break;
         default: throw new InvalidArgumentException('Choose an action.');
     }

@@ -41,7 +41,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Update the user to moved_out status
     try {
         accounting_atomic($conn, function () use ($conn, $move_out_date, $user_id) {
-            $resident = accounting_query($conn, "SELECT status,joining_date FROM users WHERE id=$user_id FOR UPDATE")->fetch_assoc();
+            $resident = accounting_query($conn, "SELECT status,joining_date,rent_billing_mode FROM users WHERE id=$user_id FOR UPDATE")->fetch_assoc();
+            if ($resident && !in_array($resident['rent_billing_mode'], ['advance','arrears'], true)) {
+                throw new InvalidArgumentException('Complete billing setup before recording move-out.');
+            }
             if (!$resident || $resident['status'] !== 'active' || $move_out_date < $resident['joining_date']) {
                 throw new InvalidArgumentException('Invalid move-out date or tenancy.');
             }
@@ -65,19 +68,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             auth_revoke_account($conn, 'resident', $user_id);
             auth_audit($conn, 'ACCOUNT_VACATED', 'resident', $user_id);
         });
-        // Send Thank You Email
-        require_once 'utils_mailer.php';
-        if (!empty($user_data['email'])) {
-            send_move_out_thank_you_email($user_data['email'], $user_data['name']);
-        }
-        
-        echo json_encode(['success' => true, 'message' => 'Renter successfully moved out. A thank you email has been sent to them.']);
     } catch (InvalidArgumentException $error) {
         echo json_encode(['success'=>false,'error'=>$error->getMessage()]);
+        exit;
     } catch (Throwable $error) {
         error_log('Move-out update failed: ' . $error->getMessage());
         echo json_encode(['success' => false, 'error' => 'Unable to update renter.']);
+        exit;
     }
+    // A mail failure cannot undo a committed departure or session revocation.
+    $sent = false;
+    if (!empty($user_data['email'])) {
+        try {
+            require_once 'utils_mailer.php';
+            $sent = (bool)send_move_out_thank_you_email($user_data['email'], $user_data['name']);
+        } catch (Throwable $failure) {
+            error_log('Move-out email failed: ' . get_class($failure));
+        }
+    }
+    echo json_encode(['success'=>true, 'email_sent'=>$sent, 'message'=>'Move-out recorded. ' .
+        ($sent ? 'Thank-you email sent.' : 'No thank-you email was sent.')]);
 } else {
     echo json_encode(['success' => false, 'error' => 'Invalid request method']);
 }

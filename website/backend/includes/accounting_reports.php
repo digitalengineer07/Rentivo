@@ -35,16 +35,8 @@ function accounting_report($conn, ?string $period = null): array {
                 'due_paise'=>array_sum($remaining), 'due_date'=>$bill['due_date'] ?? null];
         }
     }
-    $cash = $deposits = $advanceReceipts = 0;
-    $rows = accounting_query($conn, 'SELECT * FROM payments ORDER BY payment_date,id');
-    while ($p = mysqli_fetch_assoc($rows)) {
-        if ($period !== null && substr($p['payment_date'], 0, 7) !== $period) continue;
-        if (in_array(strtolower($p['payment_mode'] ?? ''), ['wallet','advance wallet auto-deduction','advance credit','extra from bill','ledger reallocation'], true)) continue;
-        $amount = accounting_paise($p['paid_amount'] ?? 0);
-        $cash += $amount;
-        if ($p['bill_type'] === 'security_deposit') $deposits += $amount;
-        if ($p['bill_type'] === 'advance') $advanceReceipts += $amount;
-    }
+    $start = $period === null ? null : $period.'-01';
+    $receipts = accounting_cash_in_range($conn, $start, $start ? (new DateTimeImmutable($start))->format('Y-m-t') : null);
     $former = $gross = $net = $wallet = $dueResidents = 0;
     $active = [];
     $users = accounting_query($conn, "SELECT id,status,advance_payment FROM users");
@@ -60,8 +52,10 @@ function accounting_report($conn, ?string $period = null): array {
         $wallet += $credit;
         if ($outstanding > 0) $dueResidents++;
     }
-    return ['former_paise'=>$former,'active_paise'=>$net-$former,'billed'=>$billed,'applied'=>$paid,'cash_paise'=>$cash,'deposit_receipts_paise'=>$deposits,
-        'advance_receipts_paise'=>$advanceReceipts,'gross_paise'=>$gross,'net_paise'=>$net,'wallet_paise'=>$wallet,
+    return ['former_paise'=>$former,'active_paise'=>$net-$former,'billed'=>$billed,'applied'=>$paid,
+        'cash_paise'=>$receipts['cash'],'deposit_receipts_paise'=>$receipts['deposits'],
+        'refund_paise'=>$receipts['refunds'],'net_cash_paise'=>$receipts['cash']-$receipts['refunds'],
+        'advance_receipts_paise'=>$receipts['advances'],'gross_paise'=>$gross,'net_paise'=>$net,'wallet_paise'=>$wallet,
         'due_residents'=>$dueResidents,'active_users'=>$active,'invoices'=>$invoices];
 }
 
@@ -94,18 +88,24 @@ function accounting_report_range(string $range): array {
     return [$start ? $start->format('Y-m-d') : null, $today->format('Y-m-d')];
 }
 
-function accounting_cash_in_range($conn, ?string $start, string $end): array {
-    $cash = $deposits = $advances = 0;
+function accounting_cash_in_range($conn, ?string $start, ?string $end): array {
+    $cash = $deposits = $advances = $refunds = 0;
     $rows = accounting_query($conn, 'SELECT bill_type,paid_amount,payment_mode,payment_date FROM payments');
     while ($p = mysqli_fetch_assoc($rows)) {
-        if (($start !== null && $p['payment_date'] < $start) || $p['payment_date'] > $end) continue;
+        if (($start !== null && $p['payment_date'] < $start) || ($end !== null && $p['payment_date'] > $end)) continue;
         if (in_array(strtolower($p['payment_mode'] ?? ''), ['wallet','advance wallet auto-deduction','advance credit','extra from bill','ledger reallocation'], true)) continue;
         $amount = accounting_paise($p['paid_amount'] ?? 0);
+        // Settlement releases the deposit and wallet (negative) and applies dues
+        // internally (positive). Only the difference actually leaves the account.
+        if (strtolower($p['payment_mode'] ?? '') === 'settlement') {
+            $refunds -= $amount;
+            continue;
+        }
         $cash += $amount;
         if ($p['bill_type'] === 'security_deposit') $deposits += $amount;
         if ($p['bill_type'] === 'advance') $advances += $amount;
     }
-    return ['cash'=>$cash,'deposits'=>$deposits,'advances'=>$advances];
+    return ['cash'=>$cash,'deposits'=>$deposits,'advances'=>$advances,'refunds'=>$refunds];
 }
 
 function accounting_open_items($conn): array {

@@ -21,7 +21,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_payment_notif'
         $b_type = $_POST['bill_type'] ?? 'general';
         $b_id = !empty($_POST['bill_id']) ? (int)$_POST['bill_id'] : 0;
         require_once __DIR__ . '/../backend/includes/accounting_store.php';
+        $payment_method = $_POST['payment_method'] ?? 'UPI';
+        $tr_id = trim((string)($_POST['transaction_id'] ?? ''));
+        if (!in_array($payment_method, ['UPI','Cash','Bank Transfer'], true)) {
+            $_SESSION['payment_error'] = 'Choose a valid payment method.';
+            header('Location: '.$return_url);
+            exit;
+        }
+        if ($payment_method === 'UPI' && !preg_match('/^\d{12}$/D', $tr_id)) {
+            $_SESSION['payment_error'] = 'Invalid UTR. Please enter exactly 12 digits.';
+            header('Location: '.$return_url);
+            exit;
+        }
         try {
+            // Serialize web claims with mobile claims, payment posting and move-out.
+            accounting_query($conn,'START TRANSACTION');
+            if (!accounting_query($conn,"SELECT id FROM users WHERE id=$user_id AND status='active' FOR UPDATE")->num_rows) {
+                throw new InvalidArgumentException('Resident account is unavailable.');
+            }
             $paise = accounting_paise($_POST['amount'] ?? '0');
             if ($paise <= 0 || !in_array($b_type, ['rent','electricity','elec_rent','total','monthly','general','advance','onboarding'], true)) {
                 throw new InvalidArgumentException('Invalid amount or payment type.');
@@ -44,12 +61,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_payment_notif'
             if ($paise > $balance) throw new InvalidArgumentException('Amount exceeds the outstanding balance.');
             $amt = accounting_decimal($paise);
         } catch (Throwable $failure) {
+            mysqli_rollback($conn);
             $_SESSION['payment_error'] = 'Invalid payment amount or bill.';
             header('Location: ' . $return_url);
             exit;
         }
 
-        $tr_id = trim($_POST['transaction_id'] ?? '');
         if (!empty($_POST['bill_month']) && $_POST['bill_month'] !== 'undefined') {
             $p_month = date('F Y', strtotime($_POST['bill_month'].'-01'));
         } else {
@@ -61,24 +78,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_payment_notif'
                 $p_month = 'Miscellaneous';
             }
         }
-        $payment_method = $_POST['payment_method'] ?? 'UPI';
         $sys_tx_id = 'TXN-' . date('md') . '-' . strtoupper(bin2hex(random_bytes(4)));
-
-        if ($amt <= 0) {
-            $_SESSION['payment_error'] = "Payment amount must be greater than zero.";
-            header("Location: " . $return_url);
-            exit;
-        }
-
-        if ($payment_method === 'UPI' && empty($tr_id)) {
-            $_SESSION['payment_error'] = "Please enter the Transaction ID / UTR.";
-            header("Location: " . $return_url);
-            exit;
-        } elseif ($payment_method === 'UPI' && !preg_match('/^\d{12}$/', $tr_id)) {
-            $_SESSION['payment_error'] = "Invalid UTR. Please enter exactly 12 digits.";
-            header("Location: " . $return_url);
-            exit;
-        } else {
+        try {
             if (empty($tr_id)) {
                 $prefix = ($payment_method === 'Cash') ? 'CASH-' : 'BANK-';
                 $tr_id = $prefix . date('Ymd') . '-' . strtoupper(substr(md5($sys_tx_id), 0, 6));
@@ -169,9 +170,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_payment_notif'
                 }
                 mysqli_stmt_close($stmt);
             }
-            header("Location: " . $return_url);
-            exit;
+            accounting_query($conn, 'COMMIT');
+        } catch (Throwable $failure) {
+            mysqli_rollback($conn);
+            unset($_SESSION['payment_success']);
+            $_SESSION['payment_error'] = $failure->getCode() === 1062
+                ? 'This payment reference is already in use.' : 'Unable to submit payment request.';
         }
+        header("Location: " . $return_url);
+        exit;
     }
 }
 

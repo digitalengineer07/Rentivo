@@ -21,15 +21,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($external === '' && in_array($mode, ['Cash','Cash/Offline','Offline'], true)) $external = $reference;
             $target = !empty($_POST['month']) ? accounting_month($_POST['month']) : null;
             if (($_POST['bill_type'] ?? '') === 'security_deposit') {
-                $ref = payment_form_reference('DEP-');
-                accounting_record_deposit($conn, $uid, $_POST['amount'] ?? 0, $mode, $external ?: $ref, $ref, $_POST['payment_date'] ?? null, $_POST['payment_time'] ?? null);
+                $reference = payment_form_reference('DEP-');
+                $posted = accounting_record_deposit($conn, $uid, $_POST['amount'] ?? 0, $mode, $external ?: $reference, $reference, $_POST['payment_date'] ?? null, $_POST['payment_time'] ?? null);
                 $success_msg = 'Security deposit payment posted successfully.';
             } elseif (($_POST['bill_type'] ?? '') === 'advance') {
-                accounting_specific_payment($conn, $uid, 'advance', 0, $_POST['amount'] ?? 0, $mode, $external, $reference);
+                $posted = accounting_specific_payment($conn, $uid, 'advance', 0, $_POST['amount'] ?? 0, $mode, $external, $reference);
                 $success_msg = 'Advance payment posted to resident wallet.';
             } else {
-                allocate_bulk_payment($conn, $uid, $_POST['amount'] ?? 0, $mode, $external, $reference, $target);
+                $posted = allocate_bulk_payment($conn, $uid, $_POST['amount'] ?? 0, $mode, $external, $reference, $target);
                 $success_msg = 'Receipt posted to open invoices; any excess is wallet credit.';
+            }
+            if ($posted) {
+                require_once __DIR__ . '/utils_mailer.php';
+                $success_msg .= payment_receipt_notice($conn, $uid, $_POST['bill_type'] ?? 'total', $_POST['amount'], $reference);
+            } else {
+                $success_msg = 'This receipt was already recorded. No duplicate payment was added.';
             }
         } elseif (isset($_POST['delete_payment_id'])) {
             accounting_reverse_receipt($conn, (int)$_POST['delete_payment_id'], $_POST['reversal_reason'] ?? '');

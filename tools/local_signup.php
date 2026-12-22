@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
             if (isset($_POST['recover_verify'])) {
-                $verified = local_verify($_SESSION['recovery_challenge'] ?? '',trim($_POST['otp'] ?? ''),true);
+                $verified = local_verify($_SESSION['recovery_challenge'] ?? '',trim($_POST['otp'] ?? ''),true,true);
                 if (($verified['email'] ?? null)!==($_SESSION['recovery_email'] ?? '')) throw new InvalidArgumentException('Verification failed. Request a new code.');
                 $_SESSION['recovery_verified_until'] = time()+600;
                 unset($_SESSION['recovery_challenge']);

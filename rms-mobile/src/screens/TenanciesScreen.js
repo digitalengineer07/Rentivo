@@ -33,7 +33,8 @@ function Departure({ row, save, busy }) {
         {field('reading', 'Closing reading', true)}{field('rate', 'Rate per unit', true)}
         {field('charges', 'Deductions (₹)', true)}{field('reason', 'Reason')}
         <Button disabled={busy} title="Issue final bill" onPress={() => save({ ...form, action: 'final', resident: row.id })} />
-      </> : Number(row.refund) < 0 ? <Text>Collect ₹{row.refund.slice(1)} in Properties &amp; Settlements on the website.</Text> : <>
+      </> : row.pending_claim ? <Text>Review pending payments on the website before collecting or refunding money.</Text>
+        : Number(row.refund) < 0 ? <Text>Collect ₹{row.refund.slice(1)} in Properties &amp; Settlements on the website.</Text> : <>
         {field('reference', 'Completed refund reference')}
         <Button title={'Record refund · ₹' + row.refund} disabled={busy} onPress={confirm} />
       </>}

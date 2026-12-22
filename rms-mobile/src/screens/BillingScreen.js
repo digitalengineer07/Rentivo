@@ -7,6 +7,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import axios, { serverUrl } from '../api';
 
+const { previewBill, formatPaise } = require('../billingAmounts');
+
 const BillingScreen = ({ navigation }) => {
   const [renters, setRenters] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -56,22 +58,14 @@ const BillingScreen = ({ navigation }) => {
 
   // Calculations
   const prevReadingVal = selectedRenter ? selectedRenter.last_reading : 0;
-  const currentReadingVal = parseInt(currentReading) || 0;
-  const rateVal = parseFloat(ratePerUnit) || 0;
-  const rentVal = parseFloat(rent) || 0;
-  const maintVal = parseFloat(maintenance) || 0;
-  const duesVal = 0;
-  const extraVal = parseFloat(extraCharges) || 0;
+  const preview = previewBill(prevReadingVal, currentReading, ratePerUnit, rent, maintenance, extraCharges);
+  const { currentReadingVal, unitsConsumed, electricityCost, fixed, extraVal, totalPayable } = preview;
 
   const handleInputFocus = (value, setter) => {
     if (value === '0' || value === '0.00' || value === 0) {
       setter('');
     }
   };
-
-  const unitsConsumed = Math.max(0, currentReadingVal - prevReadingVal);
-  const electricityCost = unitsConsumed * rateVal;
-  const totalPayable = electricityCost + rentVal + maintVal + duesVal + extraVal;
 
   const handleCheckout = () => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(billPeriod)) {
@@ -82,8 +76,8 @@ const BillingScreen = ({ navigation }) => {
       Alert.alert('Validation Error', 'Please select a resident.');
       return;
     }
-    if (currentReadingVal <= 0 || currentReadingVal < prevReadingVal) {
-      Alert.alert('Validation Error', 'Current reading must be valid and greater than previous reading.');
+    if (preview.error) {
+      Alert.alert('Validation Error', preview.error);
       return;
     }
     setPreviewVisible(true);
@@ -319,7 +313,7 @@ const BillingScreen = ({ navigation }) => {
       <View style={styles.bottomFooter}>
         <View style={styles.footerDetails}>
           <Text style={styles.footerLabel}>Total Payable</Text>
-          <Text style={styles.footerAmount}>₹{totalPayable.toLocaleString('en-IN')}</Text>
+          <Text style={styles.footerAmount}>₹{formatPaise(totalPayable)}</Text>
         </View>
         <TouchableOpacity 
           style={styles.checkoutBtnWrap} 
@@ -395,21 +389,21 @@ const BillingScreen = ({ navigation }) => {
 
                 <View style={{ marginBottom: 24 }}>
                   <Text style={{ color: '#C7D2FE', fontSize: 12, fontWeight: '600', textTransform: 'uppercase', marginBottom: 4 }}>Total Payable</Text>
-                  <Text style={{ color: '#fff', fontSize: 40, fontWeight: '800', letterSpacing: -1 }}>₹{totalPayable.toLocaleString('en-IN')}</Text>
+                  <Text style={{ color: '#fff', fontSize: 40, fontWeight: '800', letterSpacing: -1 }}>₹{formatPaise(totalPayable)}</Text>
                 </View>
 
                 <View style={{ backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
                     <Text style={{ color: '#E0E7FF', fontSize: 13, fontWeight: '500' }}>Electricity ({unitsConsumed} units)</Text>
-                    <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>₹{electricityCost.toLocaleString('en-IN')}</Text>
+                    <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>₹{formatPaise(electricityCost)}</Text>
                   </View>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
                     <Text style={{ color: '#E0E7FF', fontSize: 13, fontWeight: '500' }}>Rent + Maintenance</Text>
-                    <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>₹{(rentVal + maintVal).toLocaleString('en-IN')}</Text>
+                    <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>₹{formatPaise(fixed)}</Text>
                   </View>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                     <Text style={{ color: '#E0E7FF', fontSize: 13, fontWeight: '500' }}>Arrears + Extra</Text>
-                    <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>₹{(duesVal + extraVal).toLocaleString('en-IN')}</Text>
+                    <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>₹{formatPaise(extraVal)}</Text>
                   </View>
                 </View>
               </LinearGradient>
