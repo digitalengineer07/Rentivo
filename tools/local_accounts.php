@@ -1,5 +1,5 @@
 <?php
-if (PHP_SAPI !== 'cli-server' || getenv('RMS_ENV') !== 'development') {
+if ((PHP_SAPI !== 'cli-server' && !defined('RENTIVO_LOCAL_APACHE')) || getenv('RMS_ENV') !== 'development') {
     http_response_code(403);
     exit;
 }
@@ -42,7 +42,7 @@ function local_email_workspace(string $email, bool $admin): string {
     $q->execute([$email]);
     $slug = $q->fetchColumn();
     $q->closeCursor();
-    $entry = workspace_directory_file('RMS_DIRECTORY_SIGNUP_FILE')[$slug] ?? null;
+    $entry = $slug === false ? null : workspace_signup_entry($slug);
     if (!$entry || !filter_var($email,FILTER_VALIDATE_EMAIL)) {
         workspace_admit_login('portal',hash('sha256','ip:'.auth_peer_ip()),hash('sha256','account:'.$email));
         throw new InvalidArgumentException('Check your email, password and account type.');

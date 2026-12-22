@@ -29,7 +29,7 @@ function workspace_lookup(string $id): ?array {
         $stmt = workspace_registry()->prepare('SELECT workspace FROM landlord_directory WHERE id = ?');
         $stmt->execute([$id]);
         $workspace = $stmt->fetchColumn();
-        if ($workspace !== false) $entry = workspace_directory_file('RMS_DIRECTORY_SIGNUP_FILE')[$workspace] ?? null;
+        if ($workspace !== false) $entry = workspace_signup_entry($workspace);
     }
     return $entry === null ? null : ['id'=>$id, 'url'=>workspace_directory_entry_url($entry)];
 }
@@ -92,10 +92,31 @@ function workspace_registry(): PDO {
     return $db;
 }
 
+function workspace_indexed_directory(): bool {
+    return (PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_ENV') === 'development'
+        && getenv('RMS_LOCAL_INDEXED_DIRECTORY') === '1';
+}
+
+function workspace_signup_entry(string $workspace): ?array {
+    if (!workspace_indexed_directory()) {
+        return workspace_directory_file('RMS_DIRECTORY_SIGNUP_FILE')[$workspace] ?? null;
+    }
+    $stmt = workspace_registry()->prepare('SELECT * FROM workspace_routes WHERE workspace=?');
+    $stmt->execute([$workspace]);
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
 function workspace_find_signup(string $activationCode): string {
     if (preg_match('/^[a-f0-9]{48}$/D', $activationCode)) {
         $hash = hash('sha256', $activationCode);
-        foreach (workspace_directory_file('RMS_DIRECTORY_SIGNUP_FILE') as $entry) {
+        if (workspace_indexed_directory()) {
+            $stmt = workspace_registry()->prepare('SELECT * FROM workspace_routes WHERE activation_hash=?');
+            $stmt->execute([$hash]);
+            $entries = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } else {
+            $entries = workspace_directory_file('RMS_DIRECTORY_SIGNUP_FILE');
+        }
+        foreach ($entries as $entry) {
             if (workspace_activation_current($entry['expires_at'] ?? null)
                 && is_string($entry['activation_hash'] ?? null) && hash_equals($entry['activation_hash'], $hash)) {
                 $check = workspace_registry()->prepare('SELECT redeemed_at FROM activation_codes WHERE code_hash = ?');
@@ -113,7 +134,7 @@ function workspace_activation_current($value): bool {
 }
 
 function workspace_authorize_directory_call(string $workspace, string $publishKey): array {
-    $entry = workspace_directory_file('RMS_DIRECTORY_SIGNUP_FILE')[$workspace] ?? null;
+    $entry = workspace_signup_entry($workspace);
     if (!preg_match('/^[a-z0-9][a-z0-9-]{0,62}$/D', $workspace) ||
         !preg_match('/^[a-f0-9]{64}$/D', $publishKey) ||
         !is_string($entry['publish_hash'] ?? null) ||
@@ -172,7 +193,7 @@ function workspace_assign_directory_id(PDO $registry, string $workspace): string
         $assigned = $find->fetchColumn();
         $find->closeCursor();
         if ($assigned !== false) return $assigned;
-        $id = PHP_SAPI === 'cli-server' && getenv('RMS_LOCAL_OUTBOX') && getenv('RMS_ENV') === 'development'
+        $id = (PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_LOCAL_OUTBOX') && getenv('RMS_ENV') === 'development'
             ? (string)random_int(100000, 999999) : workspace_generate_landlord_id();
         if (!array_key_exists($id, $legacy)) {
             $insert->execute([$workspace, $id]);

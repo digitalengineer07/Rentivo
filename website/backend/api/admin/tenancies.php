@@ -17,10 +17,13 @@ try {
         http_response_code(405);
         exit;
     }
-    $properties = accounting_query($conn,'SELECT id,name,deposit_policy FROM properties ORDER BY name')->fetch_all(MYSQLI_ASSOC);
+    $propertySource = accounting_read_source($conn,'properties');
+    $residents = accounting_read_source($conn,'users');
+    $settlements = accounting_read_source($conn,'tenancy_settlements');
+    $properties = accounting_query($conn,"SELECT id,name,deposit_policy FROM $propertySource AS p ORDER BY name")->fetch_all(MYSQLI_ASSOC);
     $departures = [];
     $rows = accounting_query($conn,"SELECT u.id,u.name,u.room_no,u.move_out_date,t.refunded,t.applied
-        FROM users u LEFT JOIN tenancy_settlements t ON t.user_id=u.id WHERE u.status='inactive' ORDER BY u.move_out_date DESC");
+        FROM $residents u LEFT JOIN $settlements t ON t.user_id=u.id WHERE u.status='inactive' ORDER BY u.move_out_date DESC");
     foreach ($rows as $row) {
         $id = (int)$row['id'];
         if ($row['refunded']===null) {

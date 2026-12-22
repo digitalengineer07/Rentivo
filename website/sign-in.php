@@ -1,7 +1,7 @@
 <?php
 // index.php - Landing page with Admin / Resident selection
 $portal = defined('LOCAL_ACCOUNT_PORTAL');
-$signupUrl = PHP_SAPI === 'cli-server' && getenv('RMS_ENV') === 'development'
+$signupUrl = (PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_ENV') === 'development'
     ? getenv('RMS_WORKSPACE_DIRECTORY_URL') : '';
 if (!$signupUrl && !$portal && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
     && in_array($_SERVER['SERVER_NAME'] ?? '', ['localhost', '127.0.0.1'], true)

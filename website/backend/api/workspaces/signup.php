@@ -15,7 +15,7 @@ try {
         if (!is_string($payload[$field] ?? null)) throw new InvalidArgumentException('Complete all signup fields.');
     }
     $contact = null;
-    if (PHP_SAPI === 'cli-server' && getenv('RMS_LOCAL_PAYEE_FILE') && getenv('RMS_ENV') === 'development') {
+    if ((PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_LOCAL_PAYEE_FILE') && getenv('RMS_ENV') === 'development') {
         require_once __DIR__.'/../../../../tools/local_accounts.php';
         $phone = local_phone($payload['phone'] ?? '');
         $registry = new PDO('sqlite:'.dirname(getenv('RMS_LOCAL_PAYEE_FILE')).'/directory.sqlite');

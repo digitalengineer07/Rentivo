@@ -24,7 +24,7 @@ try {
                 $file = getenv('RMS_LOCAL_PAYEE_FILE');
                 $name = trim($_POST['display_name']);
                 $payee = trim($_POST['payee']);
-                if (!$file || PHP_SAPI !== 'cli-server' || getenv('RMS_ENV')!=='development' ||
+                if (!$file || (PHP_SAPI !== 'cli-server' && !defined('RENTIVO_LOCAL_APACHE')) || getenv('RMS_ENV')!=='development' ||
                     !preg_match('/^[a-zA-Z0-9._-]{2,60}@invalid$/D',$payee) ||
                     !preg_match('/^[a-zA-Z0-9 ._-]{2,80}$/D',$name)) {
                     throw new InvalidArgumentException('Use a test address ending in @invalid and a valid display name.');

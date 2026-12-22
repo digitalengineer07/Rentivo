@@ -81,7 +81,8 @@ function api_rotate_session($conn, string $refresh): ?array {
 function api_validate_token($conn, string $token, ?string $role = null): ?array {
     if (!preg_match('/^' . preg_quote(api_workspace_prefix(), '/') . '[a-f0-9]{64}$/D', $token)) return null;
     $hash = hash('sha256', $token);
-    $stmt = $conn->prepare('SELECT account_id,role,password_fingerprint FROM api_sessions WHERE token_hash=? AND expires_at>NOW() AND revoked_at IS NULL');
+    $sessions = accounting_read_source($conn,'api_sessions');
+    $stmt = $conn->prepare("SELECT account_id,role,password_fingerprint FROM $sessions AS s WHERE token_hash=? AND expires_at>NOW() AND revoked_at IS NULL");
     if (!$stmt) return null;
     mysqli_stmt_bind_param($stmt, 's', $hash);
     mysqli_stmt_execute($stmt);
@@ -89,7 +90,8 @@ function api_validate_token($conn, string $token, ?string $role = null): ?array 
     if (!$session || ($role !== null && $session['role'] !== $role)) return null;
     $table = $session['role'] === 'admin' ? 'admin' : 'users';
     $id = (int)$session['account_id'];
-    $result = $conn->query("SELECT * FROM $table WHERE id=$id");
+    $source = accounting_read_source($conn,$table);
+    $result = $conn->query("SELECT id,username,password".($table==='users' ? ",status" : "")." FROM $source AS a WHERE id=$id");
     $account = $result ? mysqli_fetch_assoc($result) : null;
     if (!$account || !hash_equals($session['password_fingerprint'], hash('sha256', $account['password']))) return null;
     if ($table === 'users' && ($account['status'] ?? 'active') !== 'active') return null;

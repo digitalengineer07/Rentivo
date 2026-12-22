@@ -150,7 +150,11 @@ The repository-level `migrations/`, `tools/` and `tests/` directories are CLI-on
 
 Start MariaDB, then run `python -B tools/local_landlords.py` from the repository root.
 Use [the local portal](http://127.0.0.1:8790/sign-in.php) for both roles.
-One PHP server at port 8790 handles the directory and all /t/{slot}/ routes.
+A dedicated localhost Apache instance runs threaded PHP on 127.0.0.1:8790
+for the directory and all /t/{slot}/ routes. The supervisor builds its own
+configuration in the private development folder. Run the isolated burst test
+with python -B tests/tenant_load_test.py 2500 while port 18790 is free.
+The test uses the private schema template, temporary MariaDB and synthetic accounts.
 Web and mobile users start at the directory. Reopen sign-in after moving from
 the previous workspace ports. A single restricted application login uses MariaDB
 views filtered by active_tenant(). The router loads a private per-workspace key

@@ -64,7 +64,7 @@ try {
     }
 
     mysqli_commit($conn);
-    if (PHP_SAPI==='cli-server' && getenv('RMS_LOCAL_PAYEE_FILE')) {
+    if ((PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_LOCAL_PAYEE_FILE')) {
         try {
             require_once __DIR__.'/../../tools/local_accounts.php';
             $routes = local_routes()->prepare('DELETE FROM resident_routes WHERE workspace=? AND resident=?');

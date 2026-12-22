@@ -113,9 +113,18 @@ def service_account():
         CREATE OR REPLACE FUNCTION active_tenant() RETURNS INT UNSIGNED READS SQL DATA SQL SECURITY DEFINER
           RETURN (SELECT tenant_id FROM tenants WHERE context_hash=UNHEX(SHA2(@rentivo_context,256))
               AND SUBSTRING_INDEX(USER(),'@',1)='{user}');
+        CREATE OR REPLACE SQL SECURITY DEFINER VIEW active_workspace AS SELECT active_tenant() AS tenant_id;
         GRANT SELECT ON rentivo.active_workspace TO {account};""")
     tables = re.findall(r"CREATE TABLE `([a-z0-9_]+)`",(PRIVATE/'rentivo-schema.sql').read_text())
     sql(" ".join(f"GRANT SELECT,INSERT,UPDATE,DELETE ON rentivo.`{table}` TO {account};" for table in tables))
+    # Explicit tenant predicates can use composite indexes. The view still
+    # enforces the private connection context independently of the predicate.
+    reads = ('admin','users','api_sessions','payments','rent','electricity',
+             'payment_notifications','properties','property_units','tenancy_settlements')
+    sql("USE rentivo; " + " ".join(
+        f"CREATE OR REPLACE ALGORITHM=MERGE SQL SECURITY DEFINER VIEW scoped_{table} AS "
+        f"SELECT * FROM shared_{table} WHERE tenant_id=active_tenant(); "
+        f"GRANT SELECT ON rentivo.scoped_{table} TO {account};" for table in reads))
     return service
 
 
@@ -151,6 +160,65 @@ def provision(index, registered):
                 RMS_WORKSPACE_ACTIVATION_EXPIRES_AT=str(cfg['expires']), RMS_WORKSPACE_PUBLISH_KEY=cfg["publish"])
 
 
+def start_apache(config, session):
+    apache = Path("C:/xampp/apache")
+    runtime = PRIVATE / "apache"
+    runtime.mkdir(exist_ok=True)
+    document_root = runtime / "public"
+    document_root.mkdir(exist_ok=True)
+    router = (ROOT / "tools/local_router.php").as_posix()
+    ini = (Path(PHP).parent / "php.ini").read_bytes()
+    (runtime / "php.ini").write_bytes(ini + b"""
+zend_extension=php_opcache.dll
+opcache.enable=1
+opcache.jit=disable
+opcache.jit_buffer_size=0
+opcache.revalidate_freq=0
+extension=gd
+display_errors=Off
+expose_php=Off
+""")
+    conf = runtime / "httpd.conf"
+    conf.write_text(f"""
+ServerRoot "{apache.as_posix()}"
+ServerName 127.0.0.1
+Listen 127.0.0.1:{BASE_PORT}
+PidFile "{runtime.as_posix()}/server.pid"
+ErrorLog "{runtime.as_posix()}/errors.log"
+ServerTokens Prod
+ServerSignature Off
+ThreadsPerChild 16
+ListenBacklog 4096
+KeepAlive Off
+Timeout 60
+LoadModule authz_core_module modules/mod_authz_core.so
+LoadModule authz_host_module modules/mod_authz_host.so
+LoadModule alias_module modules/mod_alias.so
+LoadFile "C:/xampp/php/php8ts.dll"
+LoadFile "C:/xampp/php/libpq.dll"
+LoadFile "C:/xampp/php/libsqlite3.dll"
+LoadModule php_module "C:/xampp/php/php8apache2_4.dll"
+PHPIniDir "{runtime.as_posix()}"
+php_admin_value session.save_path "{session.as_posix()}"
+php_admin_value session.name MalikDev0
+DocumentRoot "{document_root.as_posix()}"
+<Directory />
+    AllowOverride None
+    Require all denied
+</Directory>
+AliasMatch "^/.*$" "{router}"
+<Directory "{(ROOT/'tools').as_posix()}">
+    <Files "local_router.php">
+        Require ip 127.0.0.1
+        SetHandler application/x-httpd-php
+    </Files>
+</Directory>
+""", encoding="utf8")
+    command = [apache/"bin/httpd.exe", "-f", conf]
+    subprocess.run([*command, "-t"],check=True,env=config)
+    return subprocess.Popen(command,env=config)
+
+
 def main(stop=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--workspaces", type=int, default=1, choices=range(1, 10001), metavar="COUNT")
@@ -167,13 +235,12 @@ def main(stop=None):
                RMS_DIRECTORY_ALLOW_HTTP="1", RMS_UPLOAD_DIR=str(uploads))
     service = service_account()
     env.update(RMS_DB_USER=service['user'], RMS_DB_PASSWORD=service['password'], RMS_DB_NAME='rentivo',
-               RMS_LOCAL_SHARED=str(PRIVATE))
+               RMS_LOCAL_SHARED=str(PRIVATE), RMS_INDEXED_READS="1")
     existing = [int(p.stem.split("-")[-1]) for p in PRIVATE.glob("rentivo-*.json")]
     count = max([args.workspaces, *existing])
     rows = sql("SELECT tenant_id,LOWER(HEX(context_hash)) FROM rentivo.tenants WHERE context_hash IS NOT NULL")
     registered = {int(row.split()[0]):row.split()[1] for row in rows.splitlines() if row.strip()}
     configs = [provision(i, registered) for i in range(1, count+1)]
-    manifest = PRIVATE / "manifest.json"
     registry = PRIVATE / "directory.sqlite"
     registry.touch()
     outbox = PRIVATE / "outbox"
@@ -185,15 +252,27 @@ def main(stop=None):
             slot INTEGER UNIQUE,activation TEXT,ready INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS landlord_directory(workspace TEXT PRIMARY KEY,id TEXT NOT NULL UNIQUE);
     """)
-    def publish():
-        write_json(manifest, {c["RMS_WORKSPACE"]: dict(url=c["RMS_APP_URL"],
-            activation_hash=c["RMS_WORKSPACE_ACTIVATION_HASH"], publish_hash=digest(c["RMS_WORKSPACE_PUBLISH_KEY"]),
-            expires_at=int(c["RMS_WORKSPACE_ACTIVATION_EXPIRES_AT"])) for c in configs})
+    db.executescript("""
+        CREATE INDEX IF NOT EXISTS pending_signup ON provisioning(ready,verified);
+        CREATE TABLE IF NOT EXISTS workspace_routes(
+            workspace TEXT PRIMARY KEY, url TEXT NOT NULL,
+            activation_hash TEXT UNIQUE NOT NULL, publish_hash TEXT NOT NULL, expires_at INTEGER NOT NULL
+        );
+    """)
 
-    publish()
+    def publish(entries):
+        with db:
+            db.executemany("""INSERT OR REPLACE INTO workspace_routes VALUES(?,?,?,?,?)""", [
+                (c["RMS_WORKSPACE"],c["RMS_APP_URL"],c["RMS_WORKSPACE_ACTIVATION_HASH"],
+                 digest(c["RMS_WORKSPACE_PUBLISH_KEY"]),int(c["RMS_WORKSPACE_ACTIVATION_EXPIRES_AT"]))
+                for c in entries])
+
+    with db:
+        db.execute("DELETE FROM workspace_routes")
+        publish(configs)
     if args.prepare_only:
         return
-    directory = dict(env, RMS_DIRECTORY_SIGNUP_FILE=str(manifest), RMS_DIRECTORY_REGISTRY_FILE=str(registry),
+    directory = dict(env, RMS_LOCAL_INDEXED_DIRECTORY="1", RMS_DIRECTORY_REGISTRY_FILE=str(registry),
                      RMS_LOCAL_OUTBOX=str(outbox), RMS_APP_URL=f"http://127.0.0.1:{BASE_PORT}")
     servers = []
 
@@ -202,9 +281,7 @@ def main(stop=None):
         session.mkdir(exist_ok=True)
         with socket.socket() as probe:
             probe.bind(("127.0.0.1",BASE_PORT+i))
-        server = subprocess.Popen([PHP, "-d", "session.save_path="+str(session), "-d",
-            f"session.name=MalikDev{i}", "-d", "extension=gd", "-d", "display_errors=0",
-            "-S", f"127.0.0.1:{BASE_PORT+i}", "-t", "website", "tools/local_router.php"], env=config)
+        server = start_apache(config, session)
         servers.append(server)
         for _ in range(60):
             if server.poll() is not None:
@@ -239,7 +316,7 @@ def main(stop=None):
             if slot > len(configs):
                 config = provision(slot,registered)
                 configs.append(config)
-                publish()
+                publish([config])
             with db:
                 db.execute("UPDATE provisioning SET slot=?,activation=?,ready=1 WHERE challenge=?",
                            (slot,configs[slot-1]["RMS_LOCAL_ACTIVATION"],challenge))

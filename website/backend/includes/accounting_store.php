@@ -89,15 +89,42 @@ function accounting_post($conn, int $user, string $type, int $id, string $month,
     mysqli_stmt_close($stmt);
 }
 
-function accounting_balances($conn, int $user, ?string $month = null): array {
+function accounting_read_source($conn, string $table): string {
+    return $conn instanceof LocalRentivoConnection ? $conn->readSource($table) : $table;
+}
+
+function accounting_paid_by_invoice($conn, int $user): array {
+    $paid = [];
+    $source = accounting_read_source($conn,'payments');
+    $rows = accounting_query($conn, "SELECT bill_id,
+        CASE WHEN bill_type='rent' THEN 'rent' ELSE 'electricity' END AS kind,
+        SUM(COALESCE(paid_amount,0) - CASE WHEN adjustment_type='extra'
+            THEN GREATEST(0,COALESCE(adjustment_amount,0)) ELSE 0 END) AS applied
+        FROM $source AS p WHERE user_id=$user AND bill_type IN ('rent','electricity','elec_rent')
+        GROUP BY bill_id,kind");
+    while ($row = $rows->fetch_assoc()) {
+        $paid[$row['kind']][(int)$row['bill_id']] = accounting_paise($row['applied']);
+    }
+    return $paid;
+}
+
+function accounting_balances($conn, int $user, ?string $month = null, ?array &$invoices = null): array {
+    $payments = accounting_paid_by_invoice($conn,$user);
     $target = $month === null ? null : accounting_month($month);
     $totals = ['amount'=>0, 'rent_amount'=>0, 'maintenance'=>0, 'extra_charges'=>0, 'dues'=>0];
     $paidTotal = 0;
     foreach (['rent', 'electricity'] as $table) {
-        $rows = accounting_query($conn, "SELECT * FROM $table WHERE user_id=$user");
+        $source = accounting_read_source($conn,$table);
+        $rows = accounting_query($conn, "SELECT * FROM $source AS b WHERE user_id=$user");
         while ($bill = mysqli_fetch_assoc($rows)) {
             if ($target !== null && accounting_month($bill['month']) !== $target) continue;
-            $paid = accounting_bill_paid($conn, $user, $table, (int)$bill['id']);
+            $paid = $payments[$table][(int)$bill['id']] ?? 0;
+            if ($invoices !== null) {
+                $total = accounting_paise($bill[$table === 'rent' ? 'rent_amount' : 'total_amount']);
+                $invoices[] = ['id'=>(int)$bill['id'], 'type'=>$table, 'month'=>$bill['month'],
+                    'period'=>accounting_month($bill['month']), 'amount'=>accounting_decimal($total),
+                    'due'=>accounting_decimal(max(0,$total-$paid)), 'status'=>accounting_status($total,$paid)];
+            }
             $paidTotal += $paid;
             if ($table === 'rent') {
                 $totals['rent_amount'] += max(0, accounting_paise($bill['rent_amount']) - $paid);
@@ -106,7 +133,8 @@ function accounting_balances($conn, int $user, ?string $month = null): array {
             }
         }
     }
-    $row = mysqli_fetch_assoc(accounting_query($conn, "SELECT advance_payment FROM users WHERE id=$user"));
+    $source = accounting_read_source($conn,'users');
+    $row = mysqli_fetch_assoc(accounting_query($conn, "SELECT advance_payment FROM $source AS u WHERE id=$user"));
     $credit = max(0, accounting_paise($row['advance_payment'] ?? 0));
     return ['components'=>$totals, 'paid_paise'=>$paidTotal, 'gross_paise'=>array_sum($totals), 'credit_paise'=>$credit,
         'net_paise'=>max(0, array_sum($totals) - ($target === null ? $credit : 0))];

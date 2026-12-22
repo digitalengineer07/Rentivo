@@ -5,9 +5,12 @@ require_once __DIR__.'/AccountingReconciler.php';
 
 function tenancy_units($conn): array {
     if (!accounting_query($conn, "SHOW TABLES LIKE 'property_units'")->num_rows) return [];
+    $units = accounting_read_source($conn,'property_units');
+    $properties = accounting_read_source($conn,'properties');
+    $users = accounting_read_source($conn,'users');
     return accounting_query($conn, "SELECT u.id,u.room_no,p.name,p.deposit_policy,p.fixed_deposit,
-        r.name AS occupant FROM property_units u JOIN properties p ON p.id=u.property_id
-        LEFT JOIN users r ON r.occupied_unit=u.id ORDER BY p.name,u.room_no")->fetch_all(MYSQLI_ASSOC);
+        r.name AS occupant FROM $units u JOIN $properties p ON p.id=u.property_id
+        LEFT JOIN $users r ON r.occupied_unit=u.id ORDER BY p.name,u.room_no")->fetch_all(MYSQLI_ASSOC);
 }
 
 function tenancy_deposit(array $unit, int $rent, int $maintenance): int {

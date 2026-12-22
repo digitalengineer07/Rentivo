@@ -3,6 +3,11 @@ Options -Indexes
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Local XAMPP entry point for the shared Rentivo service.
+    RewriteCond %{REMOTE_ADDR} ^(?:127\.0\.0\.1|::1)$
+    RewriteCond %{HTTP_HOST} ^localhost(?::80)?$ [NC]
+    RewriteCond %{REQUEST_URI} ^/renter-system/website/
+    RewriteRule ^(.*)$ http://127.0.0.1:8790/$1 [R=307,END]
     RewriteRule "(^|/)\.(git|git_backup)(/|$)" - [F,END,NC]
     RewriteRule "^uploads/(documents|aadhaar|agreements|bills|queries|meter_readings|profiles)(?:/|$)" "view_document.php" [QSD,END,NC]
 </IfModule>

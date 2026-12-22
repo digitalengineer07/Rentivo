@@ -31,7 +31,7 @@ $elec_records = $conn->query("SELECT e.*, u.name as renter_name FROM electricity
 $admin_user = htmlspecialchars($_SESSION['admin'], ENT_QUOTES, 'UTF-8');
 
 $owner_code = '';
-if (PHP_SAPI === 'cli-server' && getenv('RMS_LOCAL_PAYEE_FILE')) {
+if ((PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_LOCAL_PAYEE_FILE')) {
     $owner_id = (int)$_SESSION['admin_id'];
     $owner = $conn->query("SELECT l.code,p.full_name FROM landlord_codes l
         LEFT JOIN landlord_profiles p ON l.admin_id=p.admin_id WHERE l.admin_id=$owner_id")->fetch_assoc();

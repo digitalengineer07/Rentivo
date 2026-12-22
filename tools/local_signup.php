@@ -1,5 +1,5 @@
 <?php
-if (PHP_SAPI !== 'cli-server' || !isset($directory) || getenv('RMS_ENV') !== 'development') {
+if ((PHP_SAPI !== 'cli-server' && !defined('RENTIVO_LOCAL_APACHE')) || !isset($directory) || getenv('RMS_ENV') !== 'development') {
     http_response_code(403);
     exit;
 }

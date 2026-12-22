@@ -319,10 +319,10 @@ def mobile_signup():
     print('Mobile email OTP signup, landlord and resident login, grant replay and verified email protection passed.')
 
 
-def main():
+def main(workload=None):
     os.chdir(ROOT)
     template = local.PRIVATE/'rentivo-schema.sql'
-    schema = template.read_bytes() if template.exists() else local.schema('renter')
+    schema = template.read_bytes()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         local.PRIVATE = Path(temp)/'settings'
         with socket.socket() as sock:
@@ -348,6 +348,9 @@ def main():
             worker = threading.Thread(target=local.main,args=(stop,))
             worker.start()
             try:
+                if workload:
+                    workload(local, DIRECTORY)
+                    return
                 exercise()
                 config = json.loads((local.PRIVATE/'backend.json').read_text())
                 context = json.loads((local.PRIVATE/'rentivo-1.json').read_text())['context']

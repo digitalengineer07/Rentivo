@@ -23,7 +23,7 @@ mysqli_stmt_close($stmt);
 
 if (!$user) { header("Location: manage-renters.php"); exit; }
 $verifiedLoginEmail = null;
-if (PHP_SAPI==='cli-server' && getenv('RMS_LOCAL_PAYEE_FILE')) {
+if ((PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_LOCAL_PAYEE_FILE')) {
     require_once __DIR__.'/../../tools/local_accounts.php';
     $verifiedLoginEmail = local_resident_login_email($id);
 }

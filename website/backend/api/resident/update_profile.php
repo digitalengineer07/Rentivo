@@ -57,7 +57,7 @@ $name = isset($data['name']) ? trim(mysqli_real_escape_string($conn, $data['name
 $phone = isset($data['phone']) ? trim(mysqli_real_escape_string($conn, $data['phone'])) : null;
 $whatsapp = isset($data['whatsapp']) ? trim(mysqli_real_escape_string($conn, $data['whatsapp'])) : null;
 $email = isset($data['email']) ? trim($data['email']) : null;
-if (PHP_SAPI==='cli-server' && getenv('RMS_LOCAL_PAYEE_FILE')) {
+if ((PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_LOCAL_PAYEE_FILE')) {
     require_once __DIR__.'/../../../../tools/local_accounts.php';
     $email = local_resident_login_email($user_id) ?? $email;
 }

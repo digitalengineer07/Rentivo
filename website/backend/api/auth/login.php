@@ -5,7 +5,7 @@ header('Cache-Control: no-store');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit; }
 $data = json_decode(file_get_contents('php://input', false, null, 0, 4097), true);
-$emailLogin = isset($data['email']) && PHP_SAPI==='cli-server' && getenv('RMS_LOCAL_PAYEE_FILE') && getenv('RMS_ENV')==='development';
+$emailLogin = isset($data['email']) && (PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_LOCAL_PAYEE_FILE') && getenv('RMS_ENV')==='development';
 $username = $emailLogin ? strtolower(trim($data['email'])) : (is_string($data['username'] ?? null) ? trim($data['username']) : '');
 $password = is_string($data['password'] ?? null) ? $data['password'] : '';
 $role = $data['role'] ?? null;

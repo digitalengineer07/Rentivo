@@ -14,7 +14,7 @@ if (isset($_GET['user_id']) && (string)$user_id !== $_GET['user_id']) { http_res
 header('Cache-Control: private, no-store');
 require_once __DIR__.'/../backend/includes/account_profiles.php';
 $linkedEmail = null;
-if (PHP_SAPI === 'cli-server' && getenv('RMS_LOCAL_PAYEE_FILE')) {
+if ((PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_LOCAL_PAYEE_FILE')) {
     require_once __DIR__.'/../../tools/local_accounts.php';
     $route = local_routes()->prepare('SELECT email FROM resident_routes WHERE workspace=? AND resident=?');
     $route->execute([getenv('RMS_WORKSPACE'),$user_id]);

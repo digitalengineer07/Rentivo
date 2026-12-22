@@ -1,8 +1,20 @@
 <?php
+if (PHP_SAPI === 'apache2handler' && getenv('RMS_LOCAL_SHARED') && getenv('RMS_ENV') === 'development') {
+    define('RENTIVO_LOCAL_APACHE', true);
+}
+
+function local_request_setting(string $key, string $value): void {
+    if (defined('RENTIVO_LOCAL_APACHE')) {
+        if (!apache_setenv($key,$value)) throw new RuntimeException('Request setup failed');
+        return;
+    }
+    putenv("$key=$value");
+}
+
 // Canonicalize the browser hostname before a session is created. The directory
 // and tenant handoffs share cookies on 127.0.0.1.
 $appUrl = getenv('RMS_APP_URL') ?: '';
-if (PHP_SAPI === 'cli-server' && getenv('RMS_ENV') === 'development' &&
+if ((PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_ENV') === 'development' &&
     ($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1' &&
     $_SERVER['REQUEST_METHOD'] === 'GET' &&
     'http://'.($_SERVER['HTTP_HOST'] ?? '') === str_replace('127.0.0.1','localhost',$appUrl) &&
@@ -12,7 +24,7 @@ if (PHP_SAPI === 'cli-server' && getenv('RMS_ENV') === 'development' &&
     header('Location: '.$appUrl.$_SERVER['REQUEST_URI'],true,302);
     exit;
 }
-if (PHP_SAPI !== 'cli-server' || getenv('RMS_ENV') !== 'development' ||
+if ((PHP_SAPI !== 'cli-server' && !defined('RENTIVO_LOCAL_APACHE')) || getenv('RMS_ENV') !== 'development' ||
     ($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1' ||
     !in_array('http://'.($_SERVER['HTTP_HOST'] ?? ''), [
         getenv('RMS_APP_URL'), str_replace('127.0.0.1', '10.0.2.2', getenv('RMS_APP_URL'))
@@ -49,7 +61,7 @@ function local_select_workspace(string $prefix): void {
         'UPI_PAYEE'=>"development$slot@invalid", 'LOCAL_PAYEE_FILE'=>"$base/payee-$slot.json",
         'PROPERTY_NAME'=>"Local workspace $slot",
     ];
-    foreach ($values as $key=>$value) putenv("RMS_$key=$value");
+    foreach ($values as $key=>$value) local_request_setting("RMS_$key",$value);
 }
 $directory = !preg_match('~^(/t/([1-9][0-9]{0,8}))(/.*)$~D',$path,$route);
 if (!$directory) {
@@ -60,14 +72,16 @@ if (!$directory) {
         exit;
     }
     local_select_workspace($prefix);
-    $sessionDir = getenv('RMS_LOCAL_SHARED').'/sessions-'.$route[2];
-    if (!is_dir($sessionDir) && !mkdir($sessionDir,0700) && !is_dir($sessionDir)) {
-        http_response_code(503);
-        exit;
+    if (!in_array($path, ['/api/admin/tenancies.php','/api/resident/ledger.php'], true)) {
+        $sessionDir = getenv('RMS_LOCAL_SHARED').'/sessions-'.$route[2];
+        if (!is_dir($sessionDir) && !mkdir($sessionDir,0700) && !is_dir($sessionDir)) {
+            http_response_code(503);
+            exit;
+        }
+        session_save_path($sessionDir);
+        session_name('MalikDev'.$route[2]);
+        session_set_cookie_params(['path'=>$prefix.'/','httponly'=>true,'samesite'=>'Strict']);
     }
-    session_save_path($sessionDir);
-    session_name('MalikDev'.$route[2]);
-    session_set_cookie_params(['path'=>$prefix.'/','httponly'=>true,'samesite'=>'Strict']);
     $_SERVER['SCRIPT_NAME'] = $prefix.$path;
     $_SERVER['PHP_SELF'] = $prefix.$path;
 }
@@ -133,10 +147,10 @@ if (!$directory && $path === '/register') {
 $file = getenv('RMS_LOCAL_PAYEE_FILE');
 if ($file && is_file($file)) {
     $settings = json_decode(file_get_contents($file),true,512,JSON_THROW_ON_ERROR);
-    putenv('RMS_UPI_PAYEE='.$settings['payee']);
-    putenv('RMS_PROPERTY_NAME='.$settings['name']);
+    local_request_setting('RMS_UPI_PAYEE',$settings['payee']);
+    local_request_setting('RMS_PROPERTY_NAME',$settings['name']);
 }
-if ($directory) return false;
+if ($directory && !defined('RENTIVO_LOCAL_APACHE')) return false;
 if ($path === '/') $path = '/index.php';
 $root = realpath(__DIR__.'/../website');
 $target = realpath($root.$path);

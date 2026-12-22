@@ -48,20 +48,13 @@ try {
         exit;
     }
     $bills = [];
-    foreach (['rent'=>'rent_amount', 'electricity'=>'total_amount'] as $table=>$column) {
-        $rows = accounting_query($conn, "SELECT id,month,$column FROM $table WHERE user_id=$user");
-        while ($row = mysqli_fetch_assoc($rows)) {
-            $total = accounting_paise($row[$column]);
-            $paid = accounting_bill_paid($conn, $user, $table, (int)$row['id']);
-            $bills[] = ['id'=>(int)$row['id'], 'type'=>$table, 'month'=>$row['month'], 'period'=>accounting_month($row['month']),
-                'amount'=>accounting_decimal($total), 'due'=>accounting_decimal(max(0,$total-$paid)), 'status'=>accounting_status($total,$paid)];
-        }
-    }
+    $balance = accounting_balances($conn,$user,null,$bills);
     usort($bills, fn($a,$b) => [$b['period'],$b['id']] <=> [$a['period'],$a['id']]);
-    $claims = accounting_query($conn, "SELECT id,sys_tx_id,transaction_id,amount,status FROM payment_notifications WHERE user_id=$user AND bill_type='total' ORDER BY id DESC LIMIT 20");
+    $notifications = accounting_read_source($conn,'payment_notifications');
+    $claims = accounting_query($conn, "SELECT id,sys_tx_id,transaction_id,amount,status FROM $notifications AS n WHERE user_id=$user AND bill_type='total' ORDER BY id DESC LIMIT 20");
     echo json_encode([
         'status'=>'success','bills'=>$bills,'claims'=>mysqli_fetch_all($claims,MYSQLI_ASSOC),
-        'due'=>accounting_decimal(accounting_balances($conn,$user)['net_paise']),
+        'due'=>accounting_decimal($balance['net_paise']),
         'payee'=>RMS_UPI_PAYEE,'payee_name'=>HOUSE_NAME,
     ]);
 } catch (InvalidArgumentException $error) {
