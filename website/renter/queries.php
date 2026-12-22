@@ -136,7 +136,7 @@ mysqli_stmt_close($stmt);
 <head>
     <meta charset="utf-8">
     <title>Raise Query | MalikSync</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
     <script>
         window.HOUSE_NAME = <?php echo json_encode(HOUSE_NAME); ?>;
@@ -146,11 +146,8 @@ mysqli_stmt_close($stmt);
             }
         })();
     </script>
-    
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link rel="manifest" href="../manifest.json">
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css?v=<?php echo time(); ?>">
     
     <style>
@@ -522,6 +519,8 @@ mysqli_stmt_close($stmt);
 
 </style>
 <link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
+<link rel="stylesheet" href="../assets/css/resident-curves.css?v=1">
+<script defer src="../assets/js/resident-curves.js?v=1"></script>
 </head>
 <body style="display: block;">
 <div class="app-container">
@@ -626,40 +625,20 @@ document.addEventListener('click', function(e) {
                 
                 // Update URL without scrolling
                 window.history.pushState({path: url}, '', url);
+            }).catch(() => {
+                listCard.style.opacity = '1';
+                listCard.style.pointerEvents = 'auto';
+                const retry = document.createElement('button');
+                retry.className = 'rc-btn';
+                retry.textContent = 'Unable to load queries. Retry';
+                retry.onclick = () => { retry.remove(); btn.click(); };
+                listCard.prepend(retry);
             });
     }
 });
 </script>
 
-    <script>
-                currentX = e.touches[0].clientX;
-                let diff = currentX - startX;
-                if (diff < 0) { // Only allow swiping left
-                    content.style.transform = `translateX(${diff}px)`;
-                }
-            }, {passive: true});
-            
-            item.addEventListener('touchend', e => {
-                let diff = currentX - startX;
-                content.style.transition = 'transform 0.2s ease-out';
-                if (diff < -80) { // threshold
-                    content.style.transform = `translateX(-100%)`;
-                    setTimeout(() => {
-                        dismissNotification(item.getAttribute('data-id'), item);
-                    }, 200);
-                } else {
-                    content.style.transform = `translateX(0)`;
-                }
-            });
-        });
-    </script>
     <script src="../assets/js/renter.js?v=<?php echo time(); ?>"></script>
-
-<script>
-        // Close dropdown when clicking outside
-        document.addEventListener('click', function(e) {
-
-    </script>
 <script>
 document.addEventListener('click', function(event) { const dropdown = document.getElementById('notifDropdown'); const bell = document.querySelector('.bell-icon'); if (dropdown && dropdown.style.display === 'block') { if (!dropdown.contains(event.target) && !bell.contains(event.target)) { dropdown.style.display = 'none'; } } });
 

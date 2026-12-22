@@ -270,7 +270,7 @@ foreach ($notices as $n) {
         <?php if ($total_filtered === 0): ?>
             <div style="text-align: center; padding: 40px 20px; color: var(--text-gray); font-size: 13px; font-weight: 500;">
                 <i class='bx bx-ghost' style="font-size: 48px; margin-bottom: 12px; opacity: 0.5;"></i>
-                <p>No notices found in this category.</p>
+                <p>No notices found in this category.</p><a class="rc-btn" href="queries.php">Ask your landlord</a>
             </div>
         <?php else: ?>
             <?php foreach($paged_notices as $idx => $n): ?>

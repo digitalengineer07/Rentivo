@@ -228,7 +228,7 @@
                 <div class="kpi-min-info">
                     <h4 style="font-size: 13px; color: var(--text-gray); margin: 0 0 4px 0;">Total Outstanding</h4>
                     <h2 style="font-size: 24px; color: #FF4B6B; margin: 0 0 6px 0; font-weight: 800;"><?php echo money($total_due); ?></h2>
-                    <div style="font-size: 11px; font-weight: 700; color: #FF4B6B; background: rgba(255,75,107,0.1); padding: 4px 8px; border-radius: 8px; display: inline-block; white-space: nowrap;">Payment Due</div>
+                    <div style="font-size: 11px; font-weight: 700; color: #FF4B6B; background: rgba(255,75,107,0.1); padding: 4px 8px; border-radius: 8px; display: inline-block; white-space: nowrap;"><?= $total_due > 0 ? 'Payment Due' : 'All clear' ?></div>
                 </div>
             </div>
             
@@ -237,7 +237,7 @@
                 <div class="kpi-min-info">
                     <h4 style="font-size: 13px; color: var(--text-gray); margin: 0 0 4px 0;">Due This Month</h4>
                     <h2 style="font-size: 24px; color: var(--text-dark); margin: 0 0 6px 0; font-weight: 800;"><?php echo money($due_this_month); ?></h2>
-                    <div style="font-size: 11px; font-weight: 700; color: #F59E0B; background: rgba(245,158,11,0.1); padding: 4px 8px; border-radius: 8px; display: inline-block; white-space: nowrap;">Due on 05 <?php echo date('M Y'); ?></div>
+                    <div style="font-size: 11px; font-weight: 700; color: #F59E0B; background: rgba(245,158,11,0.1); padding: 4px 8px; border-radius: 8px; display: inline-block; white-space: nowrap;"><?= $due_this_month > 0 ? 'Due on 05 ' . date('M Y') : 'Nothing due' ?></div>
                 </div>
             </div>
 
@@ -246,7 +246,7 @@
                 <div class="kpi-min-info">
                     <h4 style="font-size: 13px; color: var(--text-gray); margin: 0 0 4px 0;">Paid This Year</h4>
                     <h2 style="font-size: 24px; color: var(--text-dark); margin: 0 0 6px 0; font-weight: 800;"><?php echo money($paid_this_year); ?></h2>
-                    <div style="font-size: 11px; font-weight: 700; color: #10B981; background: rgba(16,185,129,0.1); padding: 4px 8px; border-radius: 8px; display: inline-block;"><?php echo $bills_paid_count; ?> Bills Cleared</div>
+                    <div style="font-size: 11px; font-weight: 700; color: #10B981; background: rgba(16,185,129,0.1); padding: 4px 8px; border-radius: 8px; display: inline-block;"><?= $bills_paid_count ?> <?= $bills_paid_count == 1 ? 'Bill' : 'Bills' ?> Cleared</div>
                 </div>
             </div>
             
@@ -362,7 +362,7 @@
             const allBills = <?php echo json_encode($all_bills); ?>;
             let currentFilter = 'all';
             let currentPage = 1;
-            const itemsPerPage = 5;
+            let itemsPerPage = 5;
             let activeBillId = null;
 
             function formatMoney(amount) {
@@ -458,12 +458,25 @@
                 renderTable();
             }
 
+            const rcTable = document.querySelector('.desktop-view-wrapper table');
+            let rcQuery = '';
+            let rcOrder;
+            rcTable?.addEventListener('resident-filter', event => {
+                rcQuery = event.detail.query;
+                rcOrder = event.detail.order;
+                itemsPerPage = event.detail.size;
+                currentPage = 1;
+                renderTable();
+            });
             function renderTable() {
                 const tbodies = document.querySelectorAll('#billsTableBody');
                 tbodies.forEach(tb => tb.innerHTML = '');
                 
                 // Filter bills
-                const filteredBills = allBills.filter(bill => currentFilter === 'all' || bill.filter_type === currentFilter);
+                const filteredBills = allBills.filter(bill =>
+                    (currentFilter === 'all' || bill.filter_type === currentFilter) &&
+                    [bill.title,bill.period,bill.due_date,bill.amount,bill.status,bill.type,bill.subtitle].join(' ').toLowerCase().includes(rcQuery));
+                if (rcOrder) filteredBills.sort(rcOrder);
                 const totalItems = filteredBills.length;
                 const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
                 
@@ -542,7 +555,7 @@
                 }
                 document.querySelectorAll('#paginationControls').forEach(el => el.innerHTML = pagHtml);
                 
-                if (totalItems > 0 && activeBillId === null) {
+                if (totalItems > 0 && !currentBills.includes(allBills[activeBillId])) {
                     selectBill(allBills.indexOf(currentBills[0]));
                 } else if (totalItems > 0) {
                      selectBill(activeBillId); 
@@ -552,9 +565,11 @@
             document.querySelectorAll('.tab-btn').forEach(btn => {
                 btn.onclick = (e) => {
                     document.querySelectorAll('.tab-btn').forEach(b => {
+                        b.classList.remove('active');
                         b.style.borderBottom = 'none';
                         b.style.color = 'var(--text-gray)';
                     });
+                    e.target.classList.add('active');
                     e.target.style.borderBottom = '2px solid var(--primary-purple)';
                     e.target.style.color = 'var(--primary-purple)';
                     currentFilter = e.target.getAttribute('data-filter');

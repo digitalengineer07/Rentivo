@@ -202,8 +202,8 @@ $receipt['account_holder'] = HOUSE_NAME;
     <title>Payment Receipt</title>
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
-    
+
+
     <!-- Immediate Theme Setter to prevent flashes -->
     <script>
         (function() {
@@ -226,7 +226,7 @@ $receipt['account_holder'] = HOUSE_NAME;
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        
+
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
             background: var(--bg-body);
@@ -294,7 +294,7 @@ $receipt['account_holder'] = HOUSE_NAME;
             color: var(--primary);
             font-size: 16px;
         }
-        
+
         .contact-info span {
             display: flex;
             align-items: center;
@@ -317,7 +317,7 @@ $receipt['account_holder'] = HOUSE_NAME;
             margin-bottom: 20px;
             position: relative;
         }
-        
+
         .stamp::before {
             content: '';
             position: absolute;
@@ -339,7 +339,7 @@ $receipt['account_holder'] = HOUSE_NAME;
             gap: 12px;
             justify-content: flex-end;
         }
-        
+
         .receipt-date i {
             color: var(--primary);
             font-size: 20px;
@@ -395,7 +395,7 @@ $receipt['account_holder'] = HOUSE_NAME;
             justify-content: center;
             font-size: 20px;
         }
-        
+
         .meta-card:nth-child(3) .card-icon {
             background: var(--success-light);
             color: var(--success);
@@ -424,7 +424,7 @@ $receipt['account_holder'] = HOUSE_NAME;
             color: var(--text-gray);
             line-height: 1.6;
         }
-        
+
         .user-phone {
             margin-top: 12px;
             display: flex;
@@ -434,7 +434,7 @@ $receipt['account_holder'] = HOUSE_NAME;
             font-weight: 600;
             color: var(--text-dark);
         }
-        
+
         .user-phone i {
             color: var(--primary);
             font-size: 16px;
@@ -458,7 +458,7 @@ $receipt['account_holder'] = HOUSE_NAME;
             text-align: right;
             white-space: nowrap;
         }
-        
+
         .text-danger { color: var(--danger); }
 
         /* TOTAL SECTION */
@@ -576,7 +576,7 @@ $receipt['account_holder'] = HOUSE_NAME;
         .receipt-table td:last-child {
             text-align: right;
         }
-        
+
         .receipt-table tr:last-child td {
             border-bottom: none;
         }
@@ -590,13 +590,13 @@ $receipt['account_holder'] = HOUSE_NAME;
             gap: 40px;
             border-top: 1px solid var(--border);
         }
-        
+
         .table-footer span {
             font-size: 15px;
             font-weight: 700;
             color: var(--primary);
         }
-        
+
         .table-footer h3 {
             font-size: 20px;
             font-weight: 800;
@@ -622,7 +622,7 @@ $receipt['account_holder'] = HOUSE_NAME;
             background: white;
             padding: 0 10px;
         }
-        
+
         .payment-method-box { position: relative; }
 
         .pm-logo {
@@ -633,9 +633,9 @@ $receipt['account_holder'] = HOUSE_NAME;
             width: 150px;
             text-align: center;
         }
-        
+
         .pm-logo span { color: #FF7B00; }
-        
+
         .pm-details {
             flex: 1;
             display: grid;
@@ -650,7 +650,7 @@ $receipt['account_holder'] = HOUSE_NAME;
         .pm-item {
             position: relative;
         }
-        
+
         .pm-item:not(:last-child)::after {
             content: '';
             position: absolute;
@@ -667,7 +667,7 @@ $receipt['account_holder'] = HOUSE_NAME;
             font-weight: 600;
             margin-bottom: 4px;
         }
-        
+
         .pm-item p {
             font-size: 14px;
             color: var(--text-dark);
@@ -680,14 +680,14 @@ $receipt['account_holder'] = HOUSE_NAME;
             gap: 16px;
             width: 250px;
         }
-        
+
         .pm-status i {
             font-size: 28px;
             color: white;
             background: var(--success);
             border-radius: 50%;
         }
-        
+
         .pm-status p {
             font-size: 13px;
             color: var(--text-dark);
@@ -723,7 +723,7 @@ $receipt['account_holder'] = HOUSE_NAME;
             width: 1px;
             background: rgba(49, 27, 146, 0.15);
         }
-        
+
         .fi-item:last-child { cursor: pointer; transition: 0.2s; }
         .fi-item:last-child:hover { opacity: 0.8; }
 
@@ -771,7 +771,7 @@ $receipt['account_holder'] = HOUSE_NAME;
             gap: 16px;
             margin-bottom: 8px;
         }
-        
+
         .bottom-thank-inner::before, .bottom-thank-inner::after {
             content: '';
             height: 1px;
@@ -846,7 +846,7 @@ $receipt['account_holder'] = HOUSE_NAME;
             .bottom-thank h3 { font-size: 11px !important; }
             .btn-close-receipt { display: none !important; }
         }
-        
+
         .btn-close-receipt {
             position: fixed;
             top: 20px;
@@ -896,7 +896,7 @@ $receipt['account_holder'] = HOUSE_NAME;
             .table-container { overflow-x: auto; }
             .receipt-table th, .receipt-table td { padding: 12px 10px; font-size: 12px; }
             .table-footer { padding: 15px; flex-direction: column; gap: 5px; text-align: center; justify-content: center; }
-            
+
             .payment-method-box { flex-direction: column; text-align: center; padding: 30px 10px 20px; }
             .pm-title { left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; }
             .pm-logo { margin-bottom: 15px; width: 100%; }
@@ -912,15 +912,17 @@ $receipt['account_holder'] = HOUSE_NAME;
             .fi-text h4 { font-size: 9px; margin-bottom: 2px; }
             .fi-text p { font-size: 8px; line-height: 1.2; }
             .fi-item:not(:last-child)::after { display: block; right: -2px; top: 10%; height: 80%; }
-            
+
             .bottom-thank-inner::before, .bottom-thank-inner::after { width: 30px; }
             .bottom-thank h2 { font-size: 14px; white-space: nowrap; margin: 0 8px; }
-            
+
             .btn-close-receipt { position: static; display: block; width: 100%; text-align: center; margin-bottom: 20px; box-shadow: none; }
         }
 
     </style>
 <link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
+<link rel="stylesheet" href="../assets/css/resident-curves.css?v=1">
+<script defer src="../assets/js/resident-curves.js?v=1"></script>
 </head>
 <body>
     

@@ -105,7 +105,6 @@ while ($row = mysqli_fetch_assoc($users_res)) $all_users[] = $row;
     <meta charset="UTF-8">
     <title>Manage Payments - Admin</title>
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css">
     <style>
         .filter-bar {
@@ -169,7 +168,7 @@ while ($row = mysqli_fetch_assoc($users_res)) $all_users[] = $row;
 <body>
     <?php include "sidebar.php"; ?>
 
-    <main class="main">
+    <main class="main ledger-page">
         <?php include 'header.php'; ?>
         
         <div style="padding: 24px;">

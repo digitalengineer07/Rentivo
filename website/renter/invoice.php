@@ -78,8 +78,8 @@ $email = $bill['email'] ?? 'renter@example.com';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bill Invoice - <?php echo htmlspecialchars($bill_invoice_id); ?></title>
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+
+
     <style>
         :root {
             --primary: #4F46E5;
@@ -202,14 +202,14 @@ $email = $bill['email'] ?? 'renter@example.com';
             margin-bottom: 12px;
             max-width: 200px;
         }
-        
+
         .brand-residence-line span {
             font-size: 14px;
             letter-spacing: 4px;
             color: var(--text-gray);
             font-weight: 500;
         }
-        
+
         .brand-residence-line .line {
             height: 1px;
             background: #CBD5E1;
@@ -231,7 +231,7 @@ $email = $bill['email'] ?? 'renter@example.com';
             color: var(--primary);
             font-weight: 600;
         }
-        
+
         .brand-contact span {
             display: flex;
             align-items: center;
@@ -253,7 +253,7 @@ $email = $bill['email'] ?? 'renter@example.com';
             margin-bottom: 8px;
             letter-spacing: 0.5px;
         }
-        
+
         .title-underline {
             width: 40px;
             height: 3px;
@@ -293,7 +293,7 @@ $email = $bill['email'] ?? 'renter@example.com';
             margin-bottom: 16px;
             font-size: 13px;
         }
-        
+
         .meta-row:last-child {
             margin-bottom: 0;
         }
@@ -312,7 +312,7 @@ $email = $bill['email'] ?? 'renter@example.com';
         .meta-value.highlight {
             color: var(--primary);
         }
-        
+
         .meta-value.danger {
             color: var(--danger);
         }
@@ -387,7 +387,7 @@ $email = $bill['email'] ?? 'renter@example.com';
             line-height: 1.6;
             margin: 0;
         }
-        
+
         .info-contact {
             display: flex;
             align-items: center;
@@ -434,7 +434,7 @@ $email = $bill['email'] ?? 'renter@example.com';
             white-space: nowrap;
             flex-wrap: nowrap;
         }
-        
+
         .payable-note {
             font-size: 12px;
             color: var(--text-gray);
@@ -501,7 +501,7 @@ $email = $bill['email'] ?? 'renter@example.com';
         td.col-part { font-weight: 600; width: 250px; }
         td.col-desc { color: var(--text-gray); }
         td.col-amt { font-weight: 700; text-align: right; }
-        
+
         tr.danger-row td { color: var(--danger); }
         tr.danger-row td.col-desc { color: var(--danger); }
 
@@ -587,7 +587,7 @@ $email = $bill['email'] ?? 'renter@example.com';
             display: flex;
             flex-direction: column;
         }
-        
+
         .section-title {
             font-size: 14px;
             font-weight: 700;
@@ -623,10 +623,10 @@ $email = $bill['email'] ?? 'renter@example.com';
             font-size: 13px;
             line-height: 1.6;
         }
-        
+
         .bank-details p { margin-bottom: 4px; color: var(--text-gray); }
         .bank-details p strong { color: var(--text-dark); font-weight: 600; }
-        
+
         .qr-note {
             text-align: center;
             font-size: 12px;
@@ -662,7 +662,7 @@ $email = $bill['email'] ?? 'renter@example.com';
             color: var(--text-dark);
             text-align: right;
         }
-        
+
         .summary-item.remaining .summary-item-val {
             font-size: 16px;
             color: var(--danger);
@@ -765,7 +765,7 @@ $email = $bill['email'] ?? 'renter@example.com';
                 min-height: 110vh !important; /* Accounting for zoom to stretch full page */
             }
             .actions-bar { display: none !important; }
-            
+
             /* Force side-by-side header in print to save huge vertical space */
             .header-section { 
                 display: flex !important; 
@@ -783,9 +783,9 @@ $email = $bill['email'] ?? 'renter@example.com';
             }
             .title-section { padding-top: 0 !important; }
             .title-section h2 { font-size: 20px !important; }
-            
+
             .meta-section { width: auto !important; min-width: 220px !important; padding: 12px 16px !important; margin-left: auto !important; }
-            
+
             /* Force Side-by-Side layout in print to save vertical space */
             .info-cards { 
                 display: grid !important;
@@ -795,10 +795,10 @@ $email = $bill['email'] ?? 'renter@example.com';
                 align-items: stretch;
             }
             .info-card { padding: 12px !important; }
-            
+
             .table-section { margin-bottom: 20px; }
             td, th { padding: 8px 12px !important; }
-            
+
             /* Prevent table footer components from stacking vertically in print */
             .table-footer-wrapper {
                 display: flex !important;
@@ -809,7 +809,7 @@ $email = $bill['email'] ?? 'renter@example.com';
             }
             .totals-box { width: 380px !important; }
             .warning-box { max-width: 60% !important; margin-bottom: 0 !important; }
-            
+
             .bottom-section { 
                 display: grid !important;
                 grid-template-columns: 1.5fr 1fr !important;
@@ -818,7 +818,7 @@ $email = $bill['email'] ?? 'renter@example.com';
                 align-items: stretch;
             }
             .payment-info, .bill-summary { padding: 16px !important; }
-            
+
             .footer-banner { 
                 margin-top: auto !important; 
                 margin-bottom: 0 !important; 
@@ -830,12 +830,12 @@ $email = $bill['email'] ?? 'renter@example.com';
 
             th { background: #f8f9fa !important; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .month-badge { background: #f8f9fa !important; border: 1px solid #ccc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact;}
-            
+
             /* Allow internal breaks if needed but keep components intact */
             .info-card, .table-section, .payment-info, .bill-summary, .footer-banner { break-inside: avoid; page-break-inside: avoid; }
             * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
-        
+
         @media (max-width: 768px) {
             .info-cards { grid-template-columns: 1fr; }
             .table-footer-wrapper { flex-direction: column; gap: 20px; align-items: stretch; }
@@ -874,7 +874,7 @@ $email = $bill['email'] ?? 'renter@example.com';
             .title-section { transform: none; margin-top: 0; width: 100%; }
             .meta-section { width: 100%; }
         }
-        
+
         @media (max-width: 500px) {
             th, td { padding: 10px 8px; font-size: 11px; }
             table { min-width: 100% !important; }
@@ -891,6 +891,8 @@ $email = $bill['email'] ?? 'renter@example.com';
 <script src="../assets/js/vendor/toqr/toqr.js"></script>
 <script src="../assets/js/payment-qr.js"></script>
 <link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
+<link rel="stylesheet" href="../assets/css/resident-curves.css?v=1">
+<script defer src="../assets/js/resident-curves.js?v=1"></script>
 </head>
 <body>
 

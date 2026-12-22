@@ -24,11 +24,11 @@ if ((PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RM
     header('Location: '.$appUrl.$_SERVER['REQUEST_URI'],true,302);
     exit;
 }
-if ((PHP_SAPI !== 'cli-server' && !defined('RENTIVO_LOCAL_APACHE')) || getenv('RMS_ENV') !== 'development' ||
+if (!defined('RENTIVO_HOSTED') && ((PHP_SAPI !== 'cli-server' && !defined('RENTIVO_LOCAL_APACHE')) || getenv('RMS_ENV') !== 'development' ||
     ($_SERVER['REMOTE_ADDR'] ?? '') !== '127.0.0.1' ||
     !in_array('http://'.($_SERVER['HTTP_HOST'] ?? ''), [
         getenv('RMS_APP_URL'), str_replace('127.0.0.1', '10.0.2.2', getenv('RMS_APP_URL'))
-    ], true)) {
+    ], true))) {
     http_response_code(403);
     exit;
 }
@@ -46,11 +46,13 @@ function local_select_workspace(string $prefix): void {
     $slot = $parts[1];
     $base = getenv('RMS_LOCAL_SHARED');
     $file = "$base/rentivo-$slot.json";
-    if (!$base || !is_file($file)) {
+    $hosted = defined('RENTIVO_HOSTED');
+    $config = $hosted ? hosted_config((int)$slot) : null;
+    if (!$base || ($hosted ? !$config : !is_file($file))) {
         http_response_code(404);
         exit;
     }
-    $config = json_decode(file_get_contents($file),true,8,JSON_THROW_ON_ERROR);
+    $config ??= json_decode(file_get_contents($file),true,8,JSON_THROW_ON_ERROR);
     $root = getenv('RMS_APP_URL');
     $values = [
         'WORKSPACE'=>"dev-$slot", 'APP_URL'=>$root.$prefix, 'WORKSPACE_DIRECTORY_URL'=>$root,
@@ -61,6 +63,11 @@ function local_select_workspace(string $prefix): void {
         'UPI_PAYEE'=>"development$slot@invalid", 'LOCAL_PAYEE_FILE'=>"$base/payee-$slot.json",
         'PROPERTY_NAME'=>"Local workspace $slot",
     ];
+    if ($hosted) {
+        $values['TENANT_ID'] = $slot;
+        $values['UPI_PAYEE'] = $config['payee'] ?? '';
+        $values['PROPERTY_NAME'] = $config['name'] ?? 'MalikSync';
+    }
     foreach ($values as $key=>$value) local_request_setting("RMS_$key",$value);
 }
 $directory = !preg_match('~^(/t/([1-9][0-9]{0,8}))(/.*)$~D',$path,$route);
@@ -72,6 +79,13 @@ if (!$directory) {
         exit;
     }
     local_select_workspace($prefix);
+    if (defined('RENTIVO_HOSTED') && in_array($path,['/register','/api/workspaces/mobile-signup.php'],true)) {
+        define('RENTIVO_OWNER_SETUP',true);
+    }
+    if (defined('RENTIVO_HOSTED') && strcasecmp($path,'/api/workspaces/signup.php')===0) {
+        http_response_code(404);
+        exit;
+    }
     if (!in_array($path, ['/api/admin/tenancies.php','/api/resident/ledger.php'], true)) {
         $sessionDir = getenv('RMS_LOCAL_SHARED').'/sessions-'.$route[2];
         if (!is_dir($sessionDir) && !mkdir($sessionDir,0700) && !is_dir($sessionDir)) {
@@ -80,7 +94,7 @@ if (!$directory) {
         }
         session_save_path($sessionDir);
         session_name('MalikDev'.$route[2]);
-        session_set_cookie_params(['path'=>$prefix.'/','httponly'=>true,'samesite'=>'Strict']);
+        session_set_cookie_params(['secure'=>defined('RENTIVO_HOSTED'),'path'=>$prefix.'/','httponly'=>true,'samesite'=>'Strict']);
     }
     $_SERVER['SCRIPT_NAME'] = $prefix.$path;
     $_SERVER['PHP_SELF'] = $prefix.$path;
@@ -150,7 +164,8 @@ if ($file && is_file($file)) {
     local_request_setting('RMS_UPI_PAYEE',$settings['payee']);
     local_request_setting('RMS_PROPERTY_NAME',$settings['name']);
 }
-if ($directory && !defined('RENTIVO_LOCAL_APACHE')) return false;
+if ($directory && !defined('RENTIVO_HOSTED') && !defined('RENTIVO_LOCAL_APACHE')) return false;
+if ($path === '/hosted.php') { http_response_code(404); exit; }
 if ($path === '/') $path = '/index.php';
 $root = realpath(__DIR__.'/../website');
 $target = realpath($root.$path);

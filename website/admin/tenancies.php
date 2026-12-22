@@ -72,7 +72,6 @@ $former = accounting_query($conn,"SELECT u.id,u.name,u.room_no,u.move_out_date,p
 <title>Properties &amp; Settlements | MalikSync</title>
 <link rel="stylesheet" href="../assets/css/admin-design-system.css">
 <link rel="stylesheet" href="../assets/css/scrollbars.css">
-<link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
 <style>
 .portfolio {display:grid;gap:20px;align-content:start}
 .portfolio form {display:flex;gap:14px;flex-wrap:wrap;align-items:end;margin-block:16px}

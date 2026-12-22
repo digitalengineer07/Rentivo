@@ -33,7 +33,6 @@ $value = static fn($key,$default='') => s($_POST[$key] ?? $default);
 <title>Resident billing setup | MalikSync</title>
 <link rel="stylesheet" href="../assets/css/admin-design-system.css">
 <link rel="stylesheet" href="../assets/css/scrollbars.css">
-<link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
 <style>
 .setup-page{display:grid;gap:20px}
 .setup-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:20px 0}

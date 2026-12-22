@@ -186,7 +186,7 @@ $show_banner = ($is_late && !empty($overdue_list));
 <head>
     <meta charset="utf-8">
     <title>Dashboard | MalikSync</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
     <!-- Immediate Theme Setter to prevent flashes -->
     <script>
@@ -201,8 +201,6 @@ $show_banner = ($is_late && !empty($overdue_list));
     <!-- Fonts & Icons -->
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link rel="manifest" href="../manifest.json">
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css?v=<?php echo time(); ?>">
     <script>
       if ('serviceWorker' in navigator) {
@@ -610,6 +608,8 @@ $show_banner = ($is_late && !empty($overdue_list));
 
 </style>
 <link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
+<link rel="stylesheet" href="../assets/css/resident-curves.css?v=1">
+<script defer src="../assets/js/resident-curves.js?v=1"></script>
 </head>
 <body style="display: block;"> <!-- Overriding body:flex from design-system -->
 
@@ -619,6 +619,31 @@ $show_banner = ($is_late && !empty($overdue_list));
 
     <!-- Main Content -->
     <main class="main-content">
+        <?php
+        $rcBilled = $balance['paid_paise'] + $balance['gross_paise'];
+        $rcPercent = $rcBilled > 0 ? min(100, max(0, round(100 * $balance['paid_paise'] / $rcBilled))) : 0;
+        ?>
+        <section class="rc-summary" aria-label="Billing summary">
+            <div class="rc-hero">
+                <div>
+                    <b>Amount due</b>
+                    <strong><?= money($total_due) ?></strong>
+                    <?php if ($balance['net_paise'] > 0): ?>
+                    <button type="button" onclick="openPaymentModal('<?= $total_due ?>', 'Total Outstanding Balance', 'total')">Pay now &rarr;</button>
+                    <?php endif; ?>
+                    <a href="my-bills.php">View bills</a>
+                </div>
+                <?php if ($rcBilled > 0): ?>
+                <div class="rc-ring" style="--progress:<?= $rcPercent ?>%"><b><?= $rcPercent ?>%<small>paid</small></b></div>
+                <?php endif; ?>
+            </div>
+            <div class="rc-next">
+                <i class="bx bx-calendar"></i>
+                <b><?= $show_banner ? 'Overdue bills' : 'Next due' ?></b>
+                <strong><?= $balance['net_paise'] > 0 ? htmlspecialchars(implode(', ', $overdue_list) ?: 'Payment pending') : 'No bills due' ?></strong>
+                <a href="payment-history.php">Payment history &rarr;</a>
+            </div>
+        </section>
         <?php if ($user['billing_mode_source'] === 'self registration' && empty($user['rent_billing_mode'])): ?>
             <div role="status" style="margin:12px 0 20px;padding:16px;border-radius:14px;background:#eeeaff;color:#36258c;font-weight:600;">
                 Your account is connected. Your landlord will confirm your flat and set your rent, maintenance, deposit and meter details before billing begins.

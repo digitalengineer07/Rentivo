@@ -93,6 +93,7 @@ function workspace_registry(): PDO {
 }
 
 function workspace_indexed_directory(): bool {
+    if (defined('RENTIVO_HOSTED')) return true;
     return (PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_ENV') === 'development'
         && getenv('RMS_LOCAL_INDEXED_DIRECTORY') === '1';
 }
@@ -193,7 +194,7 @@ function workspace_assign_directory_id(PDO $registry, string $workspace): string
         $assigned = $find->fetchColumn();
         $find->closeCursor();
         if ($assigned !== false) return $assigned;
-        $id = (PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_LOCAL_OUTBOX') && getenv('RMS_ENV') === 'development'
+        $id = defined('RENTIVO_HOSTED') || (PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_LOCAL_OUTBOX') && getenv('RMS_ENV') === 'development'
             ? (string)random_int(100000, 999999) : workspace_generate_landlord_id();
         if (!array_key_exists($id, $legacy)) {
             $insert->execute([$workspace, $id]);

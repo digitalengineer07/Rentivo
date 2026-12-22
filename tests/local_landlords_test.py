@@ -354,6 +354,16 @@ def main(workload=None):
                 exercise()
                 config = json.loads((local.PRIVATE/'backend.json').read_text())
                 context = json.loads((local.PRIVATE/'rentivo-1.json').read_text())['context']
+                production = dict(os.environ, RMS_ENV='production', RMS_DB_MODE='shared', RMS_WORKSPACE='dev-1',
+                    RMS_TENANT_ID='1', RMS_DB_NAME='rentivo', RMS_DB_HOST='127.0.0.1', RMS_DB_PORT=port,
+                    RMS_DB_USER=config['user'], RMS_DB_PASSWORD=config['password'], RMS_DB_CONTEXT=context,
+                    RMS_UPI_PAYEE='fixture@upi', RMS_PAYMENT_SECRET='x'*32)
+                probe = """require 'website/backend/includes/database_connection.php';
+                    try { $db=rms_database_connection(); echo $db->query('SELECT COUNT(*) FROM admin')->fetch_row()[0]; }
+                    catch (Throwable $e) { exit(3); }"""
+                assert subprocess.check_output([local.PHP,'-r',probe],env=production)==b'1'
+                assert subprocess.run([local.PHP,'-r',probe],env=dict(production,RMS_TENANT_ID='2')).returncode==3
+                print('Production shared connection and mismatched tenant rejection passed')
                 for statement in ['SELECT * FROM shared_admin','UPDATE shared_users SET name=name','SELECT * FROM contacts','SELECT * FROM tenants']:
                     check = subprocess.run([local.MYSQL/'mysql.exe',*local.LOCAL[:-1],'-u'+config['user'],'rentivo'],
                         env=dict(os.environ,MYSQL_PWD=config['password']),input=statement.encode(),capture_output=True)

@@ -4,9 +4,9 @@
 <!-- EXCLUSIVE MOBILE VIEW FOR ABOUT-DEV -->
 <header class="premium-header-pill">
     <div class="m-header-left-group" style="display: flex; align-items: center; gap: 12px;">
-        <div class="m-header-module m-header-left" onclick="if(typeof openMobileSidebar==='function') openMobileSidebar(event); else { document.querySelector('.sidebar')?.classList.add('mobile-drawer-open'); }">
-            <i class='bx bx-menu-alt-left'></i>
-        </div>
+        <a class="m-header-module m-header-left" href="dashboard.php" aria-label="Back to dashboard">
+            <i class="bx bx-arrow-back"></i>
+        </a>
         <h1 class="m-page-title" style="font-size: 20px; font-weight: 800; color: #ffffff; margin: 0; letter-spacing: -0.5px; display: flex; align-items: center; gap: 2px;">
             <i class='bx bx-code-alt' style="font-size: 22px; color: #ffffff; margin-top: 2px;"></i>
             About Dev

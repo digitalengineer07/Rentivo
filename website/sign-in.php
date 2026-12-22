@@ -3,7 +3,7 @@
 $portal = defined('LOCAL_ACCOUNT_PORTAL');
 $signupUrl = (PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_ENV') === 'development'
     ? getenv('RMS_WORKSPACE_DIRECTORY_URL') : '';
-if (!$signupUrl && !$portal && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
+if (getenv('RMS_ENV') !== 'production' && !$signupUrl && !$portal && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
     && in_array($_SERVER['SERVER_NAME'] ?? '', ['localhost', '127.0.0.1'], true)
     && is_file(__DIR__.'/../tools/local_landlords.py')) {
     $signupUrl = 'http://127.0.0.1:8790';

@@ -123,11 +123,11 @@
             <!-- Avatar Card -->
             <div class="panel avatar-card">
                 <div class="avatar-wrapper" onclick="document.getElementById('profilePicInput').click()" style="cursor: pointer;">
-                    <?php if (!empty($profile_pic)): ?>
-                        <img src="<?= s(document_link($profile_pic,0,'profiles')) ?>" alt="profile" class="avatar-huge" id="profileAvatarImg">
+                    <?php if (!empty($real_pic)): ?>
+                        <img src="<?= s(document_link($real_pic,0,'profiles')) ?>" alt="profile" class="avatar-huge" id="profileAvatarImg">
                     <?php else: ?>
                         <div class="avatar-huge" id="profileAvatarFallback" style="display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, var(--primary-purple), #8B5CF6); box-shadow: 0 10px 25px rgba(98, 75, 255, 0.25); color: white; font-size: 48px; font-weight: 700; letter-spacing: 2px; text-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                            <?php echo strtoupper(substr($display_name, 0, 2)); ?>
+                            <?php echo htmlspecialchars(strtoupper(substr($display_name, 0, 2)), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
                         </div>
                         <img src="" alt="profile" class="avatar-huge" id="profileAvatarImg" style="display: none;">
                     <?php endif; ?>

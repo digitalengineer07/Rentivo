@@ -8,7 +8,7 @@ function workspace_directory_call(string $action, array $details): array {
     if (!$workspace || !$directory || !preg_match('/^[a-f0-9]{64}$/D', (string)$key)) {
         throw new RuntimeException('The central auth directory is not configured.');
     }
-    if ((PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_LOCAL_SHARED') && getenv('RMS_ENV') === 'development') {
+    if (defined('RENTIVO_HOSTED') || (PHP_SAPI === 'cli-server' || defined('RENTIVO_LOCAL_APACHE')) && getenv('RMS_LOCAL_SHARED') && getenv('RMS_ENV') === 'development') {
         $entry = workspace_authorize_directory_call($workspace, $key);
         if ($action === 'admit_login') {
             return ['ticket'=>workspace_admit_login($workspace,$details['ip_key'],$details['account_key'])];

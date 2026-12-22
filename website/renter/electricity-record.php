@@ -92,8 +92,6 @@ function money($val) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Electricity Record - MalikSync</title>
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
     <link rel="stylesheet" href="../assets/css/admin-design-system.css?v=<?php echo time(); ?>">
     
     <!-- Immediate Theme Setter to prevent flashes -->
@@ -487,6 +485,8 @@ function money($val) {
 
 </style>
 <link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
+<link rel="stylesheet" href="../assets/css/resident-curves.css?v=1">
+<script defer src="../assets/js/resident-curves.js?v=1"></script>
 </head>
 <body>
 

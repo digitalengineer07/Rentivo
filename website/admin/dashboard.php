@@ -148,11 +148,10 @@ $recent_transactions = $conn->query($unified_tx_sql);
 <head>
     <meta charset="utf-8">
     <title>Dashboard | MalikSync</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link rel="manifest" href="../manifest.json">
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css?v=<?php echo time(); ?>">
     <script>
       if ('serviceWorker' in navigator) {

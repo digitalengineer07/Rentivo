@@ -20,7 +20,8 @@ final class TenantConnectionManager {
             if (!preg_match('/^[a-z0-9][a-z0-9-]{0,62}$/D', $workspace)) {
                 throw new RuntimeException('Invalid workspace configuration.');
             }
-            if (!preg_match('/^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$/D', (string)(getenv('RMS_UPI_PAYEE') ?: getenv('RMS_UPI_ID'))) ||
+            $pendingSetup = defined('RENTIVO_HOSTED') && !getenv('RMS_UPI_PAYEE') && defined('RENTIVO_OWNER_SETUP');
+            if ((!$pendingSetup && !preg_match('/^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$/D', (string)(getenv('RMS_UPI_PAYEE') ?: getenv('RMS_UPI_ID')))) ||
                 strlen((string)getenv('RMS_PAYMENT_SECRET')) < 32) {
                 throw new RuntimeException('Workspace payment configuration is incomplete.');
             }
@@ -42,12 +43,21 @@ final class TenantConnectionManager {
         $port = (int)(getenv('RMS_DB_PORT') ?: 3306);
         if (!$host || !$user || !$database) throw new RuntimeException('Database configuration missing.');
         mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-        if (strcasecmp($database, 'rentivo') === 0) {
-            if ($production || $host !== '127.0.0.1' || !preg_match('/^dev-([1-9][0-9]*)$/D', (string)$workspace, $slot)) {
+        if (getenv('RMS_DB_MODE') === 'shared' || strcasecmp($database, 'rentivo') === 0) {
+            if ($production) {
+                $tenantId = getenv('RMS_TENANT_ID');
+                if (getenv('RMS_DB_MODE') !== 'shared' || !$workspace ||
+                    !preg_match('/^[1-9][0-9]{0,8}$/D', (string)$tenantId) ||
+                    strcasecmp($user,'root') === 0) {
+                    throw new RuntimeException('Incomplete shared workspace configuration.');
+                }
+            } elseif ($host !== '127.0.0.1' || !preg_match('/^dev-([1-9][0-9]*)$/D', (string)$workspace, $slot)) {
                 throw new RuntimeException('Rentivo requires a local workspace.');
+            } else {
+                $tenantId = $slot[1];
             }
             require_once __DIR__ . '/LocalRentivoConnection.php';
-            $conn = new LocalRentivoConnection($host, $user, $password, $database, $port, $slot[1]);
+            $conn = new LocalRentivoConnection($host, $user, $password, $database, $port, $tenantId);
         } else {
             $conn = mysqli_connect($host, $user, $password, $database, $port);
         }

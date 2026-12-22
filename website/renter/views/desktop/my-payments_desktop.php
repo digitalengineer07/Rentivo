@@ -681,14 +681,23 @@ function filterMobileByYear(year) {
         <script>
             let currentTab = 'all';
             let currentPage = 1;
-            const monthsPerPage = 3;
+            let monthsPerPage = 3;
 
+            const rcTable = document.querySelector('.desktop-view-wrapper table');
+            let rcQuery = '';
+            rcTable?.addEventListener('resident-filter', event => {
+                rcQuery = event.detail.query;
+                monthsPerPage = event.detail.size;
+                currentPage = 1;
+                renderTable();
+            });
             function renderTable() {
                 const allDataRows = Array.from(document.querySelectorAll('#paymentsTableBody tr.data-row'));
                 const allDividers = Array.from(document.querySelectorAll('#paymentsTableBody tr.month-divider'));
                 
                 // 1. Filter rows by tab
                 const filteredRows = allDataRows.filter(row => {
+                    if (!row.textContent.toLowerCase().includes(rcQuery)) return false;
                     const fType = row.getAttribute('data-filter-type');
                     if (currentTab === 'all') return fType === 'all-aggregate';
                     return fType === currentTab;

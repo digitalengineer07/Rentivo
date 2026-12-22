@@ -172,7 +172,7 @@ $total_bills_count = count($mobile_all_bills);
                 </div>
             </div>
             <div style="margin-top: auto;">
-                <span class="m-kpi-pill" style="background: rgba(255, 75, 107, 0.1); color: #FF4B6B;">Payment Due</span>
+                <span class="m-kpi-pill" style="background: rgba(255, 75, 107, 0.1); color: #FF4B6B;"><?= ($total_due ?? 0) > 0 ? 'Payment Due' : 'All clear' ?></span>
             </div>
         </div>
 
@@ -188,7 +188,7 @@ $total_bills_count = count($mobile_all_bills);
                 </div>
             </div>
             <div style="margin-top: auto;">
-                <span class="m-kpi-pill" style="background: rgba(245, 158, 11, 0.1); color: #F59E0B;">Due on 05 <?php echo date('M Y'); ?></span>
+                <span class="m-kpi-pill" style="background: rgba(245, 158, 11, 0.1); color: #F59E0B;"><?= $due_this_month > 0 ? 'Due on 05 ' . date('M Y') : 'Nothing due' ?></span>
             </div>
         </div>
 
@@ -204,7 +204,7 @@ $total_bills_count = count($mobile_all_bills);
                 </div>
             </div>
             <div style="margin-top: auto;">
-                <span class="m-kpi-pill" style="background: rgba(16, 185, 129, 0.1); color: #10B981;"><?php echo $bills_paid_count; ?> Bills Cleared</span>
+                <span class="m-kpi-pill" style="background: rgba(16, 185, 129, 0.1); color: #10B981;"><?= $bills_paid_count ?> <?= $bills_paid_count == 1 ? 'Bill' : 'Bills' ?> Cleared</span>
             </div>
         </div>
 

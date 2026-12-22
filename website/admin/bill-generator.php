@@ -30,7 +30,6 @@ $admin_user = s($_SESSION['admin']);
     <meta charset="UTF-8">
     <title>Bill Generator | MalikSync</title>
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css?v=2.0">
     <!-- Cropper.js CSS -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">

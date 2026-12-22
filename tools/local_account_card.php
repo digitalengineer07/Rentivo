@@ -89,6 +89,7 @@ else echo 'Sign in with your email and password.';
 <?php if (!$details): ?>
 <label>Date of birth<input type="date" name="dob" min="1900-01-01" max="<?= date('Y-m-d',strtotime('yesterday')) ?>" required></label>
 <label>Property or flat name<input name="property" maxlength="100" required></label>
+<?php if (defined('RENTIVO_HOSTED')): ?><label>UPI ID for rent payments<input name="payee" required maxlength="100"></label><?php endif; ?>
 <label>Location<input name="location" maxlength="180" required></label>
 <label>Number of floors<input type="number" min="1" max="999" name="floors" required></label>
 <label>Total residents<input type="number" min="0" max="1000000" name="residents" required></label>
@@ -138,7 +139,7 @@ else echo 'Sign in with your email and password.';
 <label for="email">Email address</label>
 <div class="in"><input id="email" name="email" type="email" required autocomplete="username" placeholder="you@example.com"></div>
 <?php if ($create): ?>
-<button class="cta" name="create"><?= is_file(dirname(getenv('RMS_LOCAL_OUTBOX')).'/smtp.json') ? 'Send verification code' : 'Get local test code' ?></button>
+<button class="cta" name="create"><?= defined('RENTIVO_HOSTED') || is_file(dirname(getenv('RMS_LOCAL_OUTBOX')).'/smtp.json') ? 'Send verification code' : 'Get local test code' ?></button>
 <?php else: ?>
 <label for="password">Password</label>
 <div class="in"><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password"></div>
@@ -148,5 +149,5 @@ else echo 'Sign in with your email and password.';
 <?php endif; ?>
 </form>
 <?php endif; ?>
-<p class="terms">Local development &middot; Test payments only</p>
+<?php if (!defined('RENTIVO_HOSTED')): ?><p class="terms">Local development &middot; Test payments only</p><?php endif; ?>
 </div>

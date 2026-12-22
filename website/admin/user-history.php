@@ -65,7 +65,6 @@ $admin_user = htmlspecialchars($_SESSION['admin'] ?? '');
     <title>Total History | <?php echo htmlspecialchars($user['name']); ?></title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css">
 <link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>

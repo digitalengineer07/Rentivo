@@ -151,7 +151,7 @@
                         <td>
                             <div style="display: flex; align-items: center; gap: 6px; font-weight: 600;">
                                 <?php if (strtolower($ap['payment_method']) === 'upi'): ?>
-                                    <img src="https://upload.wikimedia.org/wikipedia/commons/e/e1/UPI-Logo-vector.svg" alt="UPI" style="height: 14px; width: 40px; object-fit: contain;">
+                                    <b>UPI</b>
                                 <?php else: ?>
                                     <i class='bx bx-money' style="color: #10B981; font-size: 18px;"></i> Cash
                                 <?php endif; ?>
@@ -220,6 +220,7 @@
                     </div>
                     <h3 style="margin: 0 0 8px 0; color: var(--text-dark); font-size: 18px;">No Approval Requests</h3>
                     <p style="margin: 0; color: var(--text-gray); font-size: 13px;">You haven't submitted any payment verifications yet.</p>
+                    <button type="button" class="rc-btn" onclick="openApprovalModal()">Request approval</button>
                 </div>
             <?php endif; ?>
         </div>

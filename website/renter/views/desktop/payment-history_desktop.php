@@ -5,6 +5,7 @@
 
 
         <!-- Top Header -->
+        <?php if (empty($rcMobileHistory)): ?>
         <header class="top-header" style="padding-bottom: 12px; border-bottom: 1px solid rgba(0,0,0,0.05); margin-bottom: 24px;">
             <div class="header-greeting" style="display: flex; align-items: center; gap: 16px;">
                 <div style="width: 48px; height: 48px; background: linear-gradient(135deg, rgba(98, 75, 255, 0.1), rgba(139, 92, 246, 0.1)); border-radius: 14px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 2px 4px rgba(255,255,255,0.5); flex-shrink: 0;">
@@ -110,6 +111,7 @@
                 </div>
             </div>
         </header>
+        <?php endif; ?>
 
         <!-- Alerts -->
         <?php if (!empty($payment_success)): ?>
@@ -398,7 +400,7 @@
                     <label style="display: block; font-size: 12px; font-weight: 600; color: var(--text-gray); margin-bottom: 6px;">Search</label>
                     <div style="position: relative;">
                         <i class='bx bx-search' style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-gray);"></i>
-                        <input type="text" placeholder="Search by bill type or month..." style="width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px 8px 32px; font-size: 13px; font-family: inherit; outline: none;">
+                        <input type="search" aria-label="Search history" placeholder="Search by bill type or month..." style="width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px 8px 32px; font-size: 13px; font-family: inherit; outline: none;">
                     </div>
                 </div>
 
@@ -449,7 +451,7 @@
                                 <td>
                                     <div style="display: flex; align-items: center; justify-content: center; gap: 2px; font-weight: 600; font-size: 13px; color: var(--text-dark);">
                                         <?php if(strpos(strtolower($bill['payment_mode']), 'upi') !== false): ?>
-                                            <img src="https://upload.wikimedia.org/wikipedia/commons/e/e1/UPI-Logo-vector.svg" alt="UPI" style="height: 14px;">
+                                            <b>UPI</b>
                                         <?php elseif(strpos(strtolower($bill['payment_mode']), 'net banking') !== false): ?>
                                             <i class='bx bxs-bank' style="color: #624BFF; font-size: 16px;"></i>
                                             <?php echo $bill['payment_mode']; ?>
@@ -483,7 +485,7 @@
                 
                 let currentTab = 'all';
                 let currentPage = 1;
-                const recordsPerPage = 5;
+                let recordsPerPage = 5;
 
                 const typeFilter = container.querySelector('.type-filter');
                 if (typeFilter) {
@@ -494,7 +496,34 @@
                     });
                 }
 
-                function renderTable() {
+                const rcTable = container.querySelector('table');
+                const searchField = container.querySelector('input[type=search]');
+                const statusField = container.querySelector('select:not(.type-filter)');
+                const resetFilters = container.querySelector('.bx-reset').closest('button');
+                searchField.oninput = () => {
+                    rcQuery = searchField.value.trim().toLowerCase();
+                    currentPage = 1;
+                    renderTable();
+                };
+                statusField.onchange = () => {currentPage = 1; renderTable();};
+                resetFilters.onclick = () => {
+                    typeFilter.value = currentTab = 'all';
+                    searchField.value = rcQuery = '';
+                    statusField.selectedIndex = 0;
+                    currentPage = 1;
+                    const url = new URL(location.href);
+                    url.searchParams.delete('month');
+                    history.replaceState(history.state,'',url);
+                    renderTable();
+                };
+            let rcQuery = '';
+            rcTable?.addEventListener('resident-filter', event => {
+                rcQuery = event.detail.query;
+                recordsPerPage = event.detail.size;
+                currentPage = 1;
+                renderTable();
+            });
+            function renderTable() {
                     const allDataRows = Array.from(container.querySelectorAll('tbody tr.data-row'));
                     
                     const urlParams = new URLSearchParams(window.location.search);
@@ -502,6 +531,8 @@
                     
                     // 1. Filter rows by tab and month
                     const filteredRows = allDataRows.filter(row => {
+                        if (!row.textContent.toLowerCase().includes(rcQuery)) return false;
+                        if (statusField.selectedIndex && row.cells[5].textContent.trim() !== statusField.value) return false;
                         const tabMatch = currentTab === 'all' || row.getAttribute('data-filter-type') === currentTab;
                         if (!tabMatch) return false;
                         if (monthFilter) {

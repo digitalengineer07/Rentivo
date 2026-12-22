@@ -35,7 +35,15 @@ installBtn.style.cssText = `
 installBtn.onmouseover = () => { installBtn.style.transform = 'translateY(-2px)'; installBtn.style.boxShadow = '0 6px 20px rgba(98, 75, 255, 0.6)'; };
 installBtn.onmouseout = () => { installBtn.style.transform = 'translateY(0)'; installBtn.style.boxShadow = '0 4px 15px rgba(98, 75, 255, 0.4)'; };
 
-document.body.appendChild(installBtn);
+// Keep the install prompt in navigation, clear of page actions and mobile docks.
+const installMenu = document.querySelector('#mainSidebar .nav, .app-container aside.sidebar .nav-menu');
+if (installMenu) {
+    installBtn.style.position = 'static';
+    installBtn.style.justifyContent = 'center';
+    installBtn.style.flexShrink = '0';
+    installBtn.setAttribute('aria-label', 'Install app');
+}
+(installMenu || document.body).appendChild(installBtn);
 
 // Track session start time to hide button after 2 minutes
 let pwaStartTime = sessionStorage.getItem('pwa_start_time');

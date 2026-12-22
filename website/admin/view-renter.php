@@ -137,7 +137,6 @@ $admin_user = s($_SESSION['admin'] ?? '');
     <meta charset="UTF-8">
     <title><?php echo htmlspecialchars($user['name']); ?> | Profile</title>
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css">
     <style>
         @media (max-width: 1024px) {
@@ -248,7 +247,7 @@ $admin_user = s($_SESSION['admin'] ?? '');
                     <h2 style="font-weight: 800; font-size: 24px; margin: 0 0 8px 0; color: var(--text-dark); display: flex; align-items: center; gap: 12px;">
                         <?php echo htmlspecialchars($user['name']); ?>
                     </h2>
-                    <div style="display: flex; align-items: center; gap: 12px; color: var(--text-gray); font-size: 13px; font-weight: 500;">
+                    <div class="resident-identifiers" style="display: flex; align-items: center; gap: 12px; color: var(--text-gray); font-size: 13px; font-weight: 500;">
                         <span style="display: flex; align-items: center; gap: 4px;"><i class='bx bx-user-circle' style="font-size: 16px;"></i> @<?php echo htmlspecialchars($user['username']); ?></span>
                         <span style="color: var(--border);">|</span> 
                         <span style="display: flex; align-items: center; gap: 4px; color: var(--primary-purple); background: rgba(98, 75, 255, 0.1); padding: 4px 10px; border-radius: 20px; font-weight: 600; font-size: 12px; white-space: nowrap;"><i class='bx bx-door-open' style="font-size: 14px;"></i> Room <?php echo htmlspecialchars($user['room_no'] ?? 'N/A'); ?></span>
@@ -257,7 +256,7 @@ $admin_user = s($_SESSION['admin'] ?? '');
                 </div>
             </div>
 
-            <div style="display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; transform: translateY(-26px);">
+            <div style="display: flex; gap: 6px; flex-wrap: nowrap; align-items: center;">
                 <a href="bill-generator.php?user_id=<?php echo $user['id']; ?>" class="btn-primary" style="padding: 8px 12px; border-radius: 8px; white-space: nowrap; font-size: 13.5px; font-weight: 500;"><i class='bx bx-plus'></i> New Bill</a>
                 <a href="edit-renter.php?id=<?php echo $user['id']; ?>" class="btn-outline" style="padding: 8px 12px; border-radius: 8px; background: transparent; white-space: nowrap; font-size: 13.5px; font-weight: 500;"><i class='bx bx-edit-alt'></i> Edit Profile</a>
                 <button onclick="openAgreementModal()" class="btn-outline" style="padding: 8px 12px; border-radius: 8px; background: transparent; white-space: nowrap; font-size: 13.5px; font-weight: 500;"><i class='bx bx-upload'></i> Agreement</button>

@@ -184,7 +184,7 @@ $aadhaar_file = $user['aadhaar_file'] ?? null;
 <head>
     <meta charset="utf-8">
     <title>My Profile | MalikSync</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
     <!-- Immediate Theme Setter to prevent flashes -->
     <script>
@@ -199,8 +199,6 @@ $aadhaar_file = $user['aadhaar_file'] ?? null;
     <!-- Fonts & Icons -->
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
     <link rel="manifest" href="../manifest.json">
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css?v=<?php echo time(); ?>">
     <script>
       if ('serviceWorker' in navigator) {
@@ -629,6 +627,8 @@ $aadhaar_file = $user['aadhaar_file'] ?? null;
         }
     </style>
 <link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
+<link rel="stylesheet" href="../assets/css/resident-curves.css?v=1">
+<script defer src="../assets/js/resident-curves.js?v=1"></script>
 </head>
 <body class="<?php echo ($is_dark ?? false) ? 'dark-theme' : ''; ?>" style="display: block;">
 

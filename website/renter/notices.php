@@ -168,7 +168,7 @@ if (isset($_GET['ajax_id'])) {
 <head>
     <meta charset="utf-8">
     <title>Notices | MalikSync</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
     <script>
         window.HOUSE_NAME = <?php echo json_encode(HOUSE_NAME); ?>;
@@ -178,10 +178,7 @@ if (isset($_GET['ajax_id'])) {
             }
         })();
     </script>
-    
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css?v=<?php echo time(); ?>">
     
     <style>
@@ -592,6 +589,8 @@ if (isset($_GET['ajax_id'])) {
 
 </style>
 <link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
+<link rel="stylesheet" href="../assets/css/resident-curves.css?v=1">
+<script defer src="../assets/js/resident-curves.js?v=1"></script>
 </head>
 <body style="display: block;">
 <div class="app-container">
@@ -629,16 +628,29 @@ if (isset($_GET['ajax_id'])) {
         modal.classList.remove('active');
     }
     
-    function loadDetails(id) {
-        detailPane.innerHTML = `<div style="padding: 40px; text-align: center; color: var(--text-gray);"><i class='bx bx-loader-alt bx-spin' style="font-size: 32px;"></i></div>`;
-        modal.classList.add('active');
-        fetch('notices.php?ajax_id=' + id)
-            .then(res => res.text())
-            .then(html => {
-                detailPane.innerHTML = html;
-            });
+    let reading;
+    async function loadDetails(id) {
+        const pane = (matchMedia('(min-width:861px)').matches && document.querySelector('.rc-reader')) || detailPane;
+        if (pane === detailPane) modal.classList.add('active');
+        reading?.abort();
+        reading = new AbortController();
+        pane.classList.add('rc-loading');
+        pane.textContent = 'Loading notice…';
+        try {
+            const response = await fetch('notices.php?ajax_id=' + encodeURIComponent(id), {signal:reading.signal});
+            if (!response.ok || response.redirected) throw Error();
+            pane.innerHTML = await response.text();
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            const retry = document.createElement('button');
+            retry.className = 'rc-btn';
+            retry.textContent = 'Retry';
+            retry.onclick = () => loadDetails(id);
+            pane.replaceChildren('Unable to load notice. ',retry);
+        }
+        pane.classList.remove('rc-loading');
     }
-    
+
     // Handle read state from localStorage
     const readNotices = JSON.parse(localStorage.getItem('readNotices') || '[]');
 

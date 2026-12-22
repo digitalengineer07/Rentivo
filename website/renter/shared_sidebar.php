@@ -26,12 +26,15 @@ if (isset($_SESSION['user_id']) && isset($conn)) {
         </div>
     </div>
     
-    <nav class="nav-menu">
+    <button type="button" class="rc-collapse" aria-label="Collapse menu"><i class="bx bx-chevron-left"></i></button>
+    <nav class="nav-menu" aria-label="Resident">
+        <small>Overview</small>
         <a href="dashboard.php" class="nav-item <?php echo $current_page == 'dashboard.php' ? 'active' : ''; ?>">
             <i class='bx bx-grid-alt'></i>
             <span>Dashboard</span>
         </a>
-        <a href="my-payments.php" class="nav-item <?php echo ($current_page == 'my-payments.php' || $current_page == 'payment-history.php') ? 'active' : ''; ?>">
+        <small>Money</small>
+        <a href="my-payments.php" class="nav-item <?php echo ($current_page == 'my-payments.php') ? 'active' : ''; ?>">
             <i class='bx bx-wallet'></i>
             <span>My Payments</span>
         </a>
@@ -47,6 +50,8 @@ if (isset($_SESSION['user_id']) && isset($conn)) {
             <i class='bx bx-receipt'></i>
             <span>My Bills</span>
         </a>
+        <a href="payment-history.php" class="nav-item <?= $current_page === 'payment-history.php' ? 'active' : '' ?>"><i class="bx bx-history"></i><span>Payment history</span></a>
+        <small>Support</small>
         <a href="queries.php" class="nav-item <?php echo $current_page == 'queries.php' ? 'active' : ''; ?>">
             <i class='bx bx-message-square-dots'></i>
             <span>Raise Query</span>
@@ -75,6 +80,7 @@ if (isset($_SESSION['user_id']) && isset($conn)) {
             <span>Profile Settings</span>
         </a>
     </nav>
+    <a class="rc-help" href="queries.php"><b>Need help?</b><br>Ask your landlord &rarr;</a>
     <div style="margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border, #E2E8F0);">
         <a href="../logout.php" class="nav-item" style=" color: #FF4B6B; ">
             <i class='bx bx-log-out'></i>

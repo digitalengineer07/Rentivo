@@ -79,7 +79,6 @@ if (!isset($_SESSION['admin']) && isset($_SESSION['user_id'])) {
     
     <!-- Fonts & Icons -->
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     
     <style>
         :root {
@@ -733,6 +732,7 @@ if (!isset($_SESSION['admin']) && isset($_SESSION['user_id'])) {
         }
     </style>
 <link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
+<link rel="stylesheet" href="../assets/css/admin-curves.css?v=2">
 </head>
 <body>
 

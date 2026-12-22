@@ -16,8 +16,10 @@ if (!isset($current_page)) {
     })();
 </script>
 
-<link rel="stylesheet" href="../assets/css/admin-panel.css?v=1">
-<div class="mobile-toggle" id="sidebarToggle">
+<link rel="stylesheet" href="../assets/css/admin-panel.css?v=curves2">
+<link rel="stylesheet" href="../assets/css/admin-curves.css?v=2">
+<script defer src="../assets/js/admin-curves.js?v=2"></script>
+<div class="mobile-toggle" id="sidebarToggle" role="button" tabindex="0" aria-label="Open navigation" aria-controls="mainSidebar">
     <i class='bx bx-menu'></i>
 </div>
 
@@ -32,7 +34,8 @@ if (!isset($current_page)) {
         </div>
     </div>
     
-    <nav class="nav">
+    <button type="button" id="railSize" aria-label="Collapse navigation"><i class="bx bx-chevron-left"></i></button>
+    <nav class="nav" aria-label="Landlord navigation">
         <a href="dashboard.php" class="nav-item <?php echo $current_page == 'dashboard.php' ? 'active' : ''; ?>">
             <i class='bx bx-grid-alt'></i> Dashboard
         </a>
@@ -107,6 +110,13 @@ if (!isset($current_page)) {
     </div>
 </aside>
 
+<nav class="owner-dock" aria-label="Quick links">
+    <a href="dashboard.php"><i class="bx bx-grid-alt"></i>Home</a>
+    <a href="manage-renters.php"><i class="bx bx-group"></i>Residents</a>
+    <a href="bill-generator.php"><i class="bx bx-plus"></i>Bill</a>
+    <a href="payment-verifications.php"><i class="bx bx-check-shield"></i>Verify</a>
+    <button type="button" aria-controls="mainSidebar"><i class="bx bx-menu"></i>More</button>
+</nav>
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
 <style>

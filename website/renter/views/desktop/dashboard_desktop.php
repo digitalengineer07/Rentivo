@@ -310,6 +310,15 @@
                         if ($due > 0) $pb_raw[] = ['month' => $r['month'], 'due_date' => $r['due_date'], 'due' => $due];
                     }
                     
+                    // Show the earliest dated open item in the shared dashboard summary.
+                    $rcDates = array_filter(array_column($pb_raw, 'due_date'), static fn($date) => $date && $date !== '0000-00-00');
+                    if ($rcDates && $balance['net_paise'] > 0):
+                        $rcDue = new DateTimeImmutable(min($rcDates));
+                        $rcDays = (int)(new DateTimeImmutable('today'))->diff($rcDue)->format('%r%a');
+                        $rcWhen = $rcDays === 0 ? 'Due today' : (($rcDays < 0 ? 'Overdue by ' : 'Due in ') . abs($rcDays) . (abs($rcDays) === 1 ? ' day' : ' days'));
+                    ?>
+                    <time hidden id="rc-date" datetime="<?= $rcDue->format('Y-m-d') ?>" data-days="<?= $rcDays ?>" data-when="<?= $rcWhen ?>"><?= $rcDue->format('d M Y') ?></time>
+                    <?php endif;
                     // Group by month
                     $grouped_bills = [];
                     foreach ($pb_raw as $pb) {
@@ -406,7 +415,7 @@
                         $display_tx[] = $pt;
                     }
                     if (empty($display_tx)): ?>
-                        <div style="text-align: center; padding: 30px; color: var(--text-gray); font-size: 13px; margin: auto;">No recent transactions found.</div>
+                        <div style="text-align: center; padding: 30px; color: var(--text-gray); font-size: 13px; margin: auto;">No recent transactions found. <a class="rc-btn" href="my-bills.php">View bills</a></div>
                     <?php else: ?>
                         <?php foreach($display_tx as $tx):
                             $is_paid = true;

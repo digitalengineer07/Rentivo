@@ -78,7 +78,7 @@
     <div class="header-content">
         <div class="search-bar">
             <i class='bx bx-search'></i>
-            <input type="text" id="globalSearch" placeholder="Search billing details, residents, meters...">
+            <input type="text" id="globalSearch" aria-label="Search billing details, residents and meters" placeholder="Search billing details, residents, meters...">
         </div>
         <div class="user-profile">
             <!-- Theme Toggle -->
@@ -151,7 +151,7 @@
             
             <!-- Profile -->
             <div class="admin-profile-dropdown" onclick="document.getElementById('adminDropdownMenu').classList.toggle('show')">
-                <img src="../assets/img/admin-avatar.jpg" alt="Admin" class="avatar" onerror="this.src='https://ui-avatars.com/api/?name=Admin+User&background=624BFF&color=fff'">
+                <span class="avatar owner-avatar" aria-hidden="true"><i class="bx bx-user"></i></span>
                 <div class="admin-info hide-mobile">
                     <h4><?php
                     require_once __DIR__.'/../backend/includes/account_profiles.php';

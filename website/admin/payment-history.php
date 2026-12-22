@@ -65,14 +65,13 @@ $admin_user = htmlspecialchars($_SESSION['admin'] ?? '');
     <meta charset="UTF-8">
     <title>Payment History - <?php echo htmlspecialchars($user['name']); ?></title>
     <link rel="icon" type="image/png" href="../assets/img/favicon.png?v=maliksync">
-    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/admin-design-system.css">
 <link rel="stylesheet" href="../assets/css/scrollbars.css?v=1">
 </head>
 <body>
     <?php include "sidebar.php"; ?>
 
-    <main class="main">
+    <main class="main owner-history">
         <?php include 'header.php'; ?>
         
         <div style="padding: 24px;">
@@ -128,7 +127,7 @@ $admin_user = htmlspecialchars($_SESSION['admin'] ?? '');
                             <div style="position: relative; z-index: 2; margin-bottom: 24px;">
                                 <div style="position: absolute; left: -32px; top: 14px; width: 14px; height: 14px; border-radius: 50%; background: #10B981; border: 3px solid #fff; box-shadow: 0 0 0 1px #10B981;"></div>
                                 <div style="background: var(--white); padding: 20px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 2px 4px rgba(0,0,0,0.02); transition: border-color 0.2s;" onmouseover="this.style.borderColor='#CBD5E1'" onmouseout="this.style.borderColor='var(--border)'">
-                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px;">
+                                    <div class="owner-transaction" style="display: flex; align-items: center; justify-content: space-between; gap: 16px;">
                                         <div style="display: flex; flex-direction: column; gap: 4px;">
                                             <div style="font-weight: 800; color: var(--text-dark); font-size: 20px;">₹<?php echo format_inr($p['paid_amount'], 2); ?></div>
                                             <div style="font-size: 13px; color: var(--text-gray); font-weight: 500;">

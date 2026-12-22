@@ -1,5 +1,5 @@
 <?php
-if ((PHP_SAPI !== 'cli-server' && !defined('RENTIVO_LOCAL_APACHE')) || getenv('RMS_ENV') !== 'development') {
+if (!defined('RENTIVO_HOSTED') && ((PHP_SAPI !== 'cli-server' && !defined('RENTIVO_LOCAL_APACHE')) || getenv('RMS_ENV') !== 'development')) {
     http_response_code(403);
     exit;
 }
@@ -20,14 +20,16 @@ function local_routes(): PDO {
 }
 
 function local_route(string $url, string $path, string $email): void {
-    if (!preg_match('~^http://127\.0\.0\.1:[0-9]+/t/[1-9][0-9]*$~D',$url)) throw new RuntimeException('Invalid workspace');
+    if (defined('RENTIVO_HOSTED')) {
+        if (!preg_match('~^'.preg_quote(getenv('RMS_APP_URL'),'~').'/t/[1-9][0-9]*$~D',$url)) throw new RuntimeException('Invalid workspace');
+    } elseif (!preg_match('~^http://127\.0\.0\.1:[0-9]+/t/[1-9][0-9]*$~D',$url)) throw new RuntimeException('Invalid workspace');
     $ticket = bin2hex(random_bytes(32));
     $db = local_routes();
     $db->prepare('DELETE FROM tickets WHERE expires<=?')->execute([time()]);
     $db->prepare('INSERT INTO tickets VALUES(?,?,?,?,?)')->execute([
         hash('sha256',$ticket.$_POST['csrf']),$url,$path,$email,time()+60
     ]);
-    setcookie('MalikRoute',$ticket,['path'=>'/','httponly'=>true,'samesite'=>'Strict','expires'=>time()+60]);
+    setcookie('MalikRoute',$ticket,['path'=>'/','secure'=>defined('RENTIVO_HOSTED'),'httponly'=>true,'samesite'=>'Strict','expires'=>time()+60]);
     header('Location: '.$url.$path,true,307);
     exit;
 }
@@ -256,6 +258,17 @@ function local_owner_signup($conn): array {
         throw new InvalidArgumentException('Check your profile and property details. If verification expired, verify your email again.');
     }
     mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+    if (defined('RENTIVO_HOSTED')) {
+        $payee = trim($_POST['payee'] ?? '');
+        if (!preg_match('/^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+$/D',$payee) || strlen($payee)>100) {
+            throw new InvalidArgumentException('Enter a valid UPI ID for rent payments.');
+        }
+        return workspace_registry_owner($conn,$name,$phone,$dob,$property,$location,$floors,$count,$email,$payee);
+    }
+    return register_owner_record($conn,$name,$phone,$dob,$property,$location,$floors,$count,$email);
+}
+
+function register_owner_record($conn,$name,$phone,$dob,$property,$location,$floors,$count,$email): array {
     return workspace_signup($conn,$_SESSION['activation'] ?? '', 'owner_'.bin2hex(random_bytes(8)),$_POST['password'],
         fn($admin,$hash,$code) => ['id'=>$code],
         function ($admin) use ($conn,$email,$name,$phone,$dob,$property,$location,$floors,$count) {

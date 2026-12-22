@@ -3,6 +3,7 @@ Options -Indexes
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    RewriteCond %{ENV:RMS_ENV} !^production$
     # Local XAMPP entry point for the shared Rentivo service.
     RewriteCond %{REMOTE_ADDR} ^(?:127\.0\.0\.1|::1)$
     RewriteCond %{HTTP_HOST} ^localhost(?::80)?$ [NC]
@@ -54,8 +55,6 @@ DirectoryIndex index.php
 
 # Browser Caching & Compatibility
 <IfModule mod_headers.c>
-    # Fix for Edge/Chrome Service Worker issues on some hosts
-    Header set Access-Control-Allow-Origin "*"
     # Security Headers
     Header set X-Content-Type-Options "nosniff"
     Header set X-XSS-Protection "1; mode=block"

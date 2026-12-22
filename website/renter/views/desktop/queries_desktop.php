@@ -279,7 +279,7 @@
                     $offset = ($page - 1) * $limit;
                     
                     if(empty($filtered_queries)) {
-                        echo '<div style="padding: 40px; text-align: center; color: var(--text-gray);">No queries found for this status.</div>';
+                        echo '<div style="padding: 40px; text-align: center; color: var(--text-gray);">No queries found for this status. <a href="queries.php" class="rc-btn">View all queries</a></div>';
                     }
                     $paginated_queries = array_slice($filtered_queries, $offset, $limit);
                     foreach($paginated_queries as $index => $q): 

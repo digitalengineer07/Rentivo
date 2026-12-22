@@ -9,10 +9,10 @@ final class LocalRentivoConnection extends mysqli {
         return "(SELECT * FROM scoped_{$table} WHERE tenant_id={$this->tenantId})";
     }
 
-    public function __construct($host, $user, $password, $database, $port, $slot) {
+    public function __construct($host, $user, $password, $database, $port, $slot, ?string $context = null) {
         $this->tenantId = (int)$slot;
         parent::__construct($host, $user, $password, $database, $port);
-        $context = getenv('RMS_DB_CONTEXT');
+        $context ??= getenv('RMS_DB_CONTEXT');
         if (!preg_match('/^[a-f0-9]{64}$/D', (string)$context)) {
             throw new RuntimeException('Missing workspace context.');
         }
