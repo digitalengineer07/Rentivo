@@ -25,6 +25,22 @@ SMTP acceptance and logging, a later retry may duplicate the email.
 Investigate `bill_email_failed` and `bill_email_cancelled` before contacting
 the resident. A changed recipient or missing invoice cancels the queued job.
 
+### Windows localhost
+
+The Windows task `Rentivo Local Bill Retries` runs
+`C:\xampp\php\php-win.exe "C:\xampp\htdocs\renter-system\tools\local_bill_retries.php" --run`
+every minute while the current user is signed in. It requires local MariaDB
+on 127.0.0.1 port 3306 and reads the existing workspace settings under
+`%LOCALAPPDATA%\MalikSync\development`. The worker only claims bill emails
+originally addressed to the configured sender mailbox, with matching SMTP
+login on smtp.hostinger.com port 465. Other recipients stay queued. It never
+sends overdue reminders. This restriction applies to the local retry worker
+only. Normal invoice generation still sends to the invoice owner.
+
+Run `C:\xampp\php\php.exe tools\local_bill_retries.php --check` from the
+project root for a read-only count of eligible jobs in the next batch.
+Use Windows Task Scheduler to check the last result or disable this task.
+
 ## Invoice corrections
 
 Use integer paise for charges and totals. Keep the original invoice period and its recorded rent period. Check meter continuity before saving a correction. Keep invoices with receipts out of direct editing. Reconcile legacy carried dues before making changes to affected invoices.

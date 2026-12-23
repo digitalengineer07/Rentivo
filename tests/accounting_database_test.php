@@ -357,7 +357,10 @@ check(2,(int)accounting_query($conn,"SELECT COUNT(*) FROM accounting_events WHER
 accounting_query($conn,"UPDATE users SET email='fixture@example.test' WHERE id=93");
 accounting_query($conn,"UPDATE accounting_events SET detail=JSON_SET(detail,'$.retry_at',0)
     WHERE event_type='bill_email_retry' AND reference='bill-email-$lastId'");
-bill_notice_retries($conn);
+check([],bill_notice_retries($conn,'other@example.test'),'Local worker ignores unrelated queued destinations');
+check('skipped',bill_notice_send($conn,93,$lastId,'other@example.test'),'Direct retry rechecks the mailbox inside the claim');
+check(1,bill_notice_pending($conn,'fixture@example.test')->num_rows,'Skipped retry stays pending for the original mailbox');
+check(['retry'],bill_notice_retries($conn,'fixture@example.test'),'Matching local mailbox can claim a due retry');
 check(2,(int)accounting_query($conn,"SELECT COUNT(*) FROM accounting_events WHERE event_type='bill_email_retry' AND reference='bill-email-$lastId'")->fetch_row()[0],
     'Second failure recorded for the unchanged invoice');
 check(5,(int)accounting_query($conn,"SELECT COUNT(*) FROM app_notifications WHERE user_id=93")->fetch_row()[0],

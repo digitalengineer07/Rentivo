@@ -27,16 +27,19 @@ function bill_notice_invoice($conn, int $user, int $bill): ?array {
 // Each reference has an append-only history. Serialize claims on its first row,
 // then release the database lock before calling SMTP. Recover interrupted sends
 // after a lease expires. Never redirect a retry to a changed email address.
-function bill_notice_send($conn, int $user, int $bill): string {
+function bill_notice_send($conn, int $user, int $bill, ?string $onlyRecipient = null): string {
     $ref = "bill-email-$bill";
     try {
         if ((int)accounting_query($conn,'SELECT @@in_transaction')->fetch_row()[0]) return 'queued';
-        $job = accounting_atomic($conn, function () use ($conn,$user,$bill,$ref) {
+        $job = accounting_atomic($conn, function () use ($conn,$user,$bill,$ref,$onlyRecipient) {
             $events = accounting_query($conn, "SELECT event_type,detail FROM accounting_events
                 WHERE reference='$ref' AND user_id=$user ORDER BY id FOR UPDATE");
             $first = $events->fetch_assoc();
             if (!$first || $first['event_type'] !== 'bill_email_queued') return 'missing';
             $original = json_decode($first['detail'],true,16,JSON_THROW_ON_ERROR);
+            if ($onlyRecipient !== null && !hash_equals(hash('sha256',$onlyRecipient),$original['recipient_hash'])) {
+                return 'skipped';
+            }
             $last = $first;
             while ($next = $events->fetch_assoc()) $last = $next;
             $state = json_decode($last['detail'],true,16,JSON_THROW_ON_ERROR);
@@ -80,16 +83,32 @@ function bill_notice_send($conn, int $user, int $bill): string {
     }
 }
 
-function bill_notice_retries($conn): void {
-    $pending = accounting_query($conn, "SELECT e.reference,e.user_id FROM accounting_events e
+function bill_notice_pending($conn, ?string $onlyRecipient = null): mysqli_result {
+    // Restrict local testing before LIMIT, so unrelated residents cannot block the test mailbox.
+    $filter = '';
+    if ($onlyRecipient !== null) {
+        if (!filter_var($onlyRecipient,FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Invalid retry destination.');
+        $digest = hash('sha256',$onlyRecipient);
+        $filter = " AND EXISTS (SELECT 1 FROM accounting_events original
+            WHERE original.user_id=e.user_id AND original.reference=e.reference
+              AND original.event_type='bill_email_queued'
+              AND JSON_VALUE(original.detail,'$.recipient_hash')='$digest')";
+    }
+    return accounting_query($conn, "SELECT e.reference,e.user_id FROM accounting_events e
         WHERE e.event_type IN ('bill_email_queued','bill_email_retry','bill_email_sending')
           AND COALESCE(JSON_VALUE(e.detail,'$.retry_at'),0) <= UNIX_TIMESTAMP()
           AND NOT EXISTS (SELECT 1 FROM accounting_events later WHERE later.reference=e.reference
               AND later.user_id=e.user_id AND later.id>e.id)
-        ORDER BY e.id LIMIT 20");
+        $filter ORDER BY e.id LIMIT 20");
+}
+
+function bill_notice_retries($conn, ?string $onlyRecipient = null): array {
+    $pending = bill_notice_pending($conn,$onlyRecipient);
+    $results = [];
     while ($item = $pending->fetch_assoc()) {
         if (preg_match('/^bill-email-([0-9]+)$/D',$item['reference'],$m)) {
-            bill_notice_send($conn,(int)$item['user_id'],(int)$m[1]);
+            $results[] = bill_notice_send($conn,(int)$item['user_id'],(int)$m[1],$onlyRecipient);
         }
     }
+    return $results;
 }
