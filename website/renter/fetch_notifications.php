@@ -58,43 +58,11 @@ if ($rej_notif_q) {
     }
 }
 
-// 3. Outstanding Balance (Always calculated independently using decoupled status columns)
-$pure_rent_due_n = 0;
-$stmt_n = $conn->prepare("SELECT IFNULL(SUM(rent_amount),0) as total FROM rent WHERE user_id = ? AND status = 'Due'");
-if ($stmt_n) {
-    mysqli_stmt_bind_param($stmt_n, "i", $notif_user_id);
-    mysqli_stmt_execute($stmt_n);
-    $r1_n = mysqli_stmt_get_result($stmt_n);
-    $pure_rent_due_n = (float)(mysqli_fetch_assoc($r1_n)['total'] ?? 0);
-    mysqli_stmt_close($stmt_n);
-}
-
-$elec_due_n = 0;
-$rent_portion_due_n = 0;
-$stmt_n2 = $conn->prepare("SELECT amount, rent_amount, maintenance, dues, status, elec_status, rent_status FROM electricity WHERE user_id = ?");
-if ($stmt_n2) {
-    mysqli_stmt_bind_param($stmt_n2, "i", $notif_user_id);
-    mysqli_stmt_execute($stmt_n2);
-    $r2_n = mysqli_stmt_get_result($stmt_n2);
-    while ($row = mysqli_fetch_assoc($r2_n)) {
-        $e_status = !empty($row['elec_status']) ? $row['elec_status'] : $row['status'];
-        $r_status = !empty($row['rent_status']) ? $row['rent_status'] : $row['status'];
-        if ($e_status === 'Due') {
-            $elec_due_n += (float)$row['amount'];
-        }
-        if ($r_status === 'Due') {
-            $rent_portion_due_n += ((float)$row['rent_amount'] + (float)$row['maintenance'] + (float)$row['dues']);
-        }
-    }
-    mysqli_stmt_close($stmt_n2);
-}
-
-$u_adj_q = @$conn->query("SELECT pending_adjustment FROM users WHERE id = $notif_user_id");
-$unbilled_adj_n = $u_adj_q ? (float)(mysqli_fetch_assoc($u_adj_q)['pending_adjustment'] ?? 0) : 0;
-
-$notif_total_due = $elec_due_n + $pure_rent_due_n + $rent_portion_due_n - $unbilled_adj_n;
-
-if ($notif_total_due > 0) {
+// 3. Use the same open invoices and credit as the resident ledger.
+require_once __DIR__.'/../backend/includes/accounting_store.php';
+$notif_due_paise = accounting_balances($conn,$notif_user_id)['net_paise'];
+if ($notif_due_paise > 0) {
+    $notif_total_due = accounting_decimal($notif_due_paise);
     $nid = 'due_' . date('Y_m');
     if (!in_array($nid, $dismissed_ids)) {
         $unread_notifications[] = [

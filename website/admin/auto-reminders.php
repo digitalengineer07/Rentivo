@@ -17,6 +17,8 @@ if (CRON_KEY === '' || (!$is_cron && (!$isAdmin || !verifyCsrfToken($_POST['csrf
     http_response_code(403);
     exit;
 }
+require_once __DIR__.'/../backend/includes/bill_notifications.php';
+bill_notice_retries($conn);
 $is_force = isset($_POST['force']);
 $error_msg = "";
 $sent_count = 0;

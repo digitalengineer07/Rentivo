@@ -10,7 +10,7 @@ require_once __DIR__ . '/../website/admin/allocate_payment.php';
 require_once __DIR__ . '/../website/backend/includes/billing.php';
 require_once __DIR__ . '/../website/backend/includes/AccountingReconciler.php';
 require_once __DIR__ . '/accounting_test.php';
-accounting_query($conn, "CREATE TEMPORARY TABLE users (id INT PRIMARY KEY, status VARCHAR(10) DEFAULT 'active',move_out_date DATE NULL, advance_payment DECIMAL(12,2) DEFAULT 0, security_deposit DECIMAL(12,2) DEFAULT 10000, fixed_rent DECIMAL(12,2) DEFAULT 10000, fixed_maintenance DECIMAL(12,2) DEFAULT 500, joining_date DATE DEFAULT '2026-01-01', rent_billing_mode VARCHAR(20) NULL, onboarding_completed INT DEFAULT 0, base_reading INT DEFAULT 0, billing_mode_source VARCHAR(100) NULL) ENGINE=InnoDB");
+accounting_query($conn, "CREATE TEMPORARY TABLE users (id INT PRIMARY KEY,email VARCHAR(255),name VARCHAR(100), status VARCHAR(10) DEFAULT 'active',move_out_date DATE NULL, advance_payment DECIMAL(12,2) DEFAULT 0, security_deposit DECIMAL(12,2) DEFAULT 10000, fixed_rent DECIMAL(12,2) DEFAULT 10000, fixed_maintenance DECIMAL(12,2) DEFAULT 500, joining_date DATE DEFAULT '2026-01-01', rent_billing_mode VARCHAR(20) NULL, onboarding_completed INT DEFAULT 0, base_reading INT DEFAULT 0, billing_mode_source VARCHAR(100) NULL) ENGINE=InnoDB");
 accounting_query($conn, "CREATE TEMPORARY TABLE rent (id INT PRIMARY KEY AUTO_INCREMENT,user_id INT,month VARCHAR(20),rent_amount DECIMAL(12,2),status VARCHAR(20),due_date DATE,paid_date DATE) ENGINE=InnoDB");
 accounting_query($conn, "CREATE TEMPORARY TABLE electricity (id INT PRIMARY KEY AUTO_INCREMENT,user_id INT,month VARCHAR(20),amount DECIMAL(12,2) DEFAULT 0,rent_amount DECIMAL(12,2) DEFAULT 0,maintenance DECIMAL(12,2) DEFAULT 0,dues DECIMAL(12,2) DEFAULT 0,extra_charges DECIMAL(12,2) DEFAULT 0,total_amount DECIMAL(12,2),status VARCHAR(20),elec_status VARCHAR(20),rent_status VARCHAR(20),paid_date DATE,current_reading INT,previous_reading INT,rent_month VARCHAR(20),payment_date DATE,created_at DATETIME,rate_per_unit DECIMAL(12,2),units INT,units_consumed INT,extra_charges_desc VARCHAR(255),due_date DATE,meter_screenshot VARCHAR(255),meter_screenshot_orig VARCHAR(255),meter_screenshot_thumb VARCHAR(255),bill_invoice_id VARCHAR(50)) ENGINE=InnoDB");
 accounting_query($conn, "CREATE TEMPORARY TABLE payments (id INT PRIMARY KEY AUTO_INCREMENT,user_id INT,bill_type VARCHAR(50),bill_id INT,month VARCHAR(50),total_amount DECIMAL(12,2),payment_mode VARCHAR(50),paid_amount DECIMAL(12,2),payment_date DATE,payment_time TIME,transaction_id VARCHAR(100),sys_tx_id VARCHAR(100),verification_hash VARCHAR(64),adjustment_type VARCHAR(30),adjustment_amount DECIMAL(12,2) DEFAULT 0) ENGINE=InnoDB");
@@ -18,6 +18,7 @@ accounting_query($conn, "CREATE TEMPORARY TABLE accounting_events(id INT AUTO_IN
 accounting_query($conn, "CREATE TEMPORARY TABLE accounting_receipts(reference VARCHAR(100) PRIMARY KEY,user_id INT,received DECIMAL(12,2),payment_mode VARCHAR(50),external_reference VARCHAR(100) UNIQUE) ENGINE=InnoDB");
 accounting_query($conn, "CREATE TEMPORARY TABLE accounting_reversals(original_reference VARCHAR(100) PRIMARY KEY,reversal_reference VARCHAR(100),reason VARCHAR(500)) ENGINE=InnoDB");
 accounting_query($conn,"CREATE TEMPORARY TABLE payment_notifications(id INT PRIMARY KEY,user_id INT,status VARCHAR(30))");
+accounting_query($conn,"CREATE TEMPORARY TABLE app_notifications(id INT AUTO_INCREMENT PRIMARY KEY,user_id INT,title VARCHAR(100),message TEXT,type VARCHAR(50))");
 billing_close_period($conn,'2025-12');
 try {
     billing_require_open_period($conn,'2025-12');
@@ -331,4 +332,35 @@ try {
 } catch (InvalidArgumentException $e) {
     check(true,str_contains($e->getMessage(),'resident'),'Incomplete history prevents period closing');
 }
+// Simulate a transport outage without allowing a connection to an external SMTP host.
+$shared = getenv('RMS_LOCAL_SHARED');
+putenv('RMS_LOCAL_SHARED='.__FILE__.'/missing');
+accounting_query($conn,"UPDATE users SET email='fixture@example.test', name='Test Resident' WHERE id=93");
+accounting_query($conn,"INSERT INTO electricity(user_id,month,bill_invoice_id,total_amount) VALUES
+    (93,'March 2026','retry-1',100),(93,'April 2026','retry-2',100),(93,'May 2026','retry-3',100)");
+$firstId = $conn->insert_id;
+foreach (range($firstId,$firstId+2) as $id) {
+    accounting_atomic($conn,fn()=>bill_notice_queue($conn,93,$id));
+    check('retry',bill_notice_send($conn,93,$id),'Transport error schedules retry');
+    check('queued',bill_notice_send($conn,93,$id),'No immediate duplicate send during backoff');
+    check('missing',bill_notice_send($conn,7,$id),'Different resident cannot claim email');
+}
+$lastId = $firstId+2;
+accounting_query($conn,"DELETE FROM electricity WHERE id=$firstId");
+accounting_query($conn,"UPDATE users SET email='changed@example.test' WHERE id=93");
+// Advance the retry clock in the temporary table only. Production events are append-only.
+accounting_query($conn,"UPDATE accounting_events SET detail=JSON_SET(detail,'$.retry_at',0)
+    WHERE event_type='bill_email_retry' AND reference<>'bill-email-$lastId'");
+bill_notice_retries($conn);
+check(2,(int)accounting_query($conn,"SELECT COUNT(*) FROM accounting_events WHERE event_type='bill_email_cancelled'")->fetch_row()[0],
+    'Changed destination and deleted bill both stop retries');
+accounting_query($conn,"UPDATE users SET email='fixture@example.test' WHERE id=93");
+accounting_query($conn,"UPDATE accounting_events SET detail=JSON_SET(detail,'$.retry_at',0)
+    WHERE event_type='bill_email_retry' AND reference='bill-email-$lastId'");
+bill_notice_retries($conn);
+check(2,(int)accounting_query($conn,"SELECT COUNT(*) FROM accounting_events WHERE event_type='bill_email_retry' AND reference='bill-email-$lastId'")->fetch_row()[0],
+    'Second failure recorded for the unchanged invoice');
+check(5,(int)accounting_query($conn,"SELECT COUNT(*) FROM app_notifications WHERE user_id=93")->fetch_row()[0],
+    'Retries never duplicate alerts, including scheduled readings');
+putenv($shared === false ? 'RMS_LOCAL_SHARED' : 'RMS_LOCAL_SHARED='.$shared);
 echo "$checks total unit and database checks passed\n";

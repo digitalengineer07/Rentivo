@@ -236,7 +236,7 @@ export default function ResidentProfileScreen({ route, navigation }) {
                 <Text style={styles.headerSubtitle}>View and manage your profile information</Text>
               </View>
 
-              <TouchableOpacity style={styles.notificationBtn} onPress={() => navigation.navigate('Notifications')}>
+              <TouchableOpacity style={styles.notificationBtn} onPress={() => navigation.navigate('Notifications', { resident: true })}>
                 <Ionicons name="notifications" size={24} color="#FFFFFF" />
                 <View style={styles.notificationDot}><Text style={styles.notificationDotText}>3</Text></View>
               </TouchableOpacity>

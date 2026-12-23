@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/accounting_store.php';
+require_once __DIR__ . '/bill_notifications.php';
 
 // Call within the invoice transaction; the resident row serializes bill creation.
 function accounting_validate_bill($conn, int $user, array $input, ?array $invoice = null): array {
@@ -61,7 +62,9 @@ function accounting_validate_bill($conn, int $user, array $input, ?array $invoic
     $units = (int)$input['current_reading'] - $previous;
     $values = [];
     foreach (['rate_per_unit','rent_amount','maintenance','extra_charges','dues'] as $field) {
-        $values[$field] = accounting_paise($input[$field] ?? 0);
+        $raw = $input[$field] ?? 0;
+        if (in_array($field,['dues','extra_charges'],true) && is_string($raw) && trim($raw)==='') $raw = 0;
+        $values[$field] = accounting_paise($raw);
         if ($values[$field] < 0) throw new InvalidArgumentException('Charges cannot be negative.');
     }
     if ($excludeId === 0) {
@@ -124,6 +127,7 @@ function accounting_post_generated_bill($conn, int $user, string $month, string 
         $reference = 'SYS_ADV_' . strtoupper(bin2hex(random_bytes(6)));
         allocate_bulk_payment($conn, $user, $wallet, 'Advance Wallet Auto-Deduction', $reference, $reference, null, true);
     }
+    bill_notice_queue($conn,$user,$bill);
     return $bill;
 }
 

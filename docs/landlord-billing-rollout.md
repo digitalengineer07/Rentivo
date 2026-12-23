@@ -1,5 +1,30 @@
 # Billing and landlord rollout
 
+## Bill delivery and retries
+
+The web form, mobile API, meter instructions and final bills write the invoice,
+resident alert and queued email event in a single workspace transaction. No new
+tables or historical mail backfill are needed. Set `RMS_APP_URL` to the trusted
+workspace base URL including its path. Production requires HTTPS. An invalid
+base URL leaves the email without a login button.
+
+The first email attempt runs after commit. For automatic retries, schedule the
+existing `admin/auto-reminders.php` job per workspace. Use POST with the
+`X-RMS-Cron-Key` header matching the server's nonempty `RMS_CRON_KEY`, or CLI
+from the admin directory with the same workspace environment and matching
+`RMS_CRON_REQUEST_KEY`. This job also processes overdue reminders. Each run
+handles up to 20 eligible bill emails. Retries become eligible after 1, 2, 4
+and 8 minutes. An interrupted attempt becomes eligible again after 10 minutes.
+
+In the workspace's `accounting_events` view, filter by `reference` equal to
+`bill-email-<invoice id>` and order by `id`. The queued record includes the
+resident ID, invoice reference, app alert ID and a hash of the destination.
+The latest event records the status. `bill_email_sent` means SMTP accepted
+the message. Check mailbox delivery separately. If a worker stops between
+SMTP acceptance and logging, a later retry may duplicate the email.
+Investigate `bill_email_failed` and `bill_email_cancelled` before contacting
+the resident. A changed recipient or missing invoice cancels the queued job.
+
 ## Invoice corrections
 
 Use integer paise for charges and totals. Keep the original invoice period and its recorded rent period. Check meter continuity before saving a correction. Keep invoices with receipts out of direct editing. Reconcile legacy carried dues before making changes to affected invoices.

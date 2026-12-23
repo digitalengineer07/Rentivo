@@ -200,8 +200,11 @@ def run(local, base):
                 assert statement()['needs_bill']
                 final = dict(action='final',reading='502' if n==0 else '501',rate='8',charges='0.01',reason='Repair')
                 action(dict(final,reason=''),400)
+                before = len(inbox)
                 action(final)
                 action(final,400)
+                assert len(inbox) == before+1
+                assert 'Remaining on this bill' in latest(email,'New Bill Generated')
             if n==0:
                 assert statement()['pending_claim']
                 assert 'Review pending payments' in web.get(url+'/admin/tenancies.php').text

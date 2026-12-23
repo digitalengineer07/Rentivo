@@ -127,7 +127,7 @@ export default function ResidentDashboardScreen({ route, navigation }) {
                     </View>
                   </View>
 
-                  <TouchableOpacity style={styles.notificationBtn} onPress={() => navigation.navigate('Notifications')}>
+                  <TouchableOpacity style={styles.notificationBtn} onPress={() => navigation.navigate('Notifications', { resident: true })}>
                     <Ionicons name="notifications" size={24} color="#FFFFFF" />
                     {reminders.length > 0 && <View style={styles.notificationDot} ><Text style={styles.notificationDotText}>{reminders.length}</Text></View>}
                   </TouchableOpacity>

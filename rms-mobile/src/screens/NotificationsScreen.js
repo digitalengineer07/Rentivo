@@ -1,28 +1,34 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, TouchableOpacity, SafeAreaView, Platform, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import axios, { serverUrl } from '../api';
 
-export default function NotificationsScreen({ navigation }) {
+export default function NotificationsScreen({ navigation, route }) {
+  const resident = route.params?.resident === true;
+  const [failed, setFailed] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useFocusEffect(
     useCallback(() => {
       fetchNotifications();
-    }, [])
+    }, [resident])
   );
 
   const fetchNotifications = async () => {
     setLoading(true);
+    setFailed(false);
+    setNotifications([]);
     try {
-      const response = await axios.get(serverUrl('/api/admin/get_notifications.php'));
+      const response = await axios.get(serverUrl(resident ? '/api/resident/get_notifications.php' : '/api/admin/get_notifications.php'));
       if (response.data.status === 'success') {
         setNotifications(response.data.data);
+      } else {
+        setFailed(true);
       }
     } catch (error) {
-      console.error("Error fetching notifications:", error);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -55,8 +61,8 @@ export default function NotificationsScreen({ navigation }) {
       <View style={styles.emptyIconBox}>
         <Ionicons name="notifications-off-outline" size={48} color="#94A3B8" />
       </View>
-      <Text style={styles.emptyTitle}>You're all caught up!</Text>
-      <Text style={styles.emptyText}>There are no pending queries or payment verifications requiring your attention right now.</Text>
+      <Text style={styles.emptyTitle}>{failed ? 'Unable to load notifications' : "You're all caught up!"}</Text>
+      <Text style={styles.emptyText}>{failed ? 'Refresh to try again.' : resident ? 'Your bill and payment updates will appear here.' : 'There are no pending queries or payment verifications requiring your attention right now.'}</Text>
       <TouchableOpacity style={styles.refreshBtnEmpty} onPress={fetchNotifications}>
         <Ionicons name="sync" size={18} color="#4F46E5" style={{marginRight: 6}} />
         <Text style={styles.refreshBtnTextEmpty}>Refresh List</Text>

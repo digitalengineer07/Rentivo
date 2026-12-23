@@ -120,27 +120,14 @@ try {
         [$meter_screenshot, $meter_screenshot_orig, $meter_screenshot_thumb]);
     accounting_query($conn, 'COMMIT');
     $accounting_committed = true;
-    // Legacy pending_adjustment logic removed to prevent debt wiping loophole
-    
-    // Fetch user details for email notification
-    $user_query = $conn->query("SELECT name, email FROM users WHERE id = $user_id LIMIT 1");
-    if ($user_query && mysqli_num_rows($user_query) > 0) {
-        $user_data = mysqli_fetch_assoc($user_query);
-        if (!empty($user_data['email'])) {
-            require_once "utils_mailer.php";
-            send_new_bill_notification($user_data['email'], $user_data['name'], $month_display, $total_amount);
-        }
-    }
-
-    // Insert App Notification
-    $msg_safe = mysqli_real_escape_string($conn, "A new electricity bill for $month_display (₹" . format_inr($total_amount, 2) . ") has been assigned to you.");
-    $conn->query("INSERT INTO app_notifications (user_id, title, message, type) VALUES ($user_id, 'New Bill Assigned', '$msg_safe', 'bill')");
+    $mailStatus = bill_notice_send($conn,$user_id,$bill_id);
 
     // Clean buffer and send success
     if (ob_get_length()) ob_clean();
     echo json_encode([
         'success' => true,
-        'message' => 'Bill generated successfully',
+        'message' => $mailStatus === 'sent' ? 'Bill generated successfully.' : 'Bill saved and posted to the resident account. Email delivery is unconfirmed.',
+        'email_status' => $mailStatus,
         'bill_id' => $bill_id,
         'total_amount' => $total_amount
     ]);

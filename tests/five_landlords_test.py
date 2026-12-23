@@ -1,5 +1,9 @@
 """Disposable Rentivo integration test. Run from repository root with python -B."""
 import os
+from email import policy
+from email.parser import BytesParser
+from collections import Counter
+from datetime import date
 import re
 import subprocess
 import time
@@ -18,7 +22,8 @@ def money(paise):
     return f'{Decimal(paise)/100:.2f}'
 
 
-def run(local, base):
+def run(local, base, messages):
+    counts = Counter()
     port = local.LOCAL[2].split('=')[1]
     assert int(port) > 1024 and port not in ('3306','3308') and base == 'http://127.0.0.1:18790'
     for suite in ['accounting_database','enrollment_database']:
@@ -35,11 +40,13 @@ def run(local, base):
 
     def verify(email, role):
         start = post(18790,'workspaces/verify',dict(email=email))
-        message = (local.PRIVATE/'outbox'/(start['challenge']+'.txt')).read_text()
+        message=messages[-1].decode().replace('verification code is ','verification: ')
         otp = re.search(r'verification: (\d{6})', message)[1]
         return post(18790,'workspaces/verify',dict(challenge=start['challenge'],otp=otp,role=role))
 
     codes = set()
+    expected_notices = {}
+    previous = None
     accounts = []
     errors = []
     for i in range(1,6):
@@ -86,20 +93,50 @@ def run(local, base):
 
             assert due()=='0.00', (n,due())
             total = paid = 0
+            webIDs = []
+            expected_notices[(i,uid)] = []
+            reader = requests.Session()
+            reader.trust_env=False
+            entered=reader.post(login,data=dict(portal='1',csrf=field(reader.get(login).text,'csrf'),login='1',role='resident',email=email,password=password))
+            assert entered.url.endswith('/renter/dashboard.php'),entered.url
+            csrf = field(web.get(url+'/admin/tenancies.php').text,'csrf')
+
             for m in range(1,6):
                 units = 0 if j==0 and m==1 else 10+j
-                amount = rent+50025+units*800+m
+                extra = 0 if m == 1 else m
+                amount = rent+50025+units*800+extra
                 total += amount
                 payload = dict(user_id=uid,bill_month=f'2025-{m:02}',bill_date=f'2025-{m:02}-28',
                     previous_reading=opening,current_reading=opening+units,
-                    rent_amount=money(rent),maintenance='500.25',rate_per_unit='8.00',extra_charges=money(m))
+                    rent_amount=money(rent),maintenance='500.25',rate_per_unit='8.00',extra_charges=money(extra) if extra else '',dues='')
                 if m==1:
                     post(tenant,'admin/mobile_save_bill',dict(payload,current_reading='501.9'),400,token)
-                bill = post(tenant,'admin/mobile_save_bill',payload,token=token)
+                mode = 'web' if (n+m)%2 else 'mobile'
+                messages.clear()
+                if mode == 'web':
+                    bill = web.post(url+'/admin/save-bill.php',data=dict(payload,csrf=csrf)).json()
+                    assert bill['success'], bill
+                else:
+                    bill = post(tenant,'admin/mobile_save_bill',payload,token=token)
+                counts[mode+'_created'] += 1
+                assert bill.get('email_status')=='sent',bill
+                assert len(messages) == 1, (mode, n, m, bill, len(messages))
+                obj = BytesParser(policy=policy.default).parsebytes(messages[0])
+                assert [a.addr_spec for a in obj['To'].addresses] == [email] and not obj['Cc'] and not obj['Bcc']
+                body = obj.get_body().get_content()
+                open_paise = amount - (12345 if m == 5 and j%5 == 4 else 0)
+                display = f'₹{Decimal(open_paise)/100:,.2f}'
+                period = date(2025,m,1).strftime('%B %Y')
+                assert f'Resident {n},' in body and period in body and display in body, (n, m, display, body[-750:])
+                assert f"href='{url}/login.php'" in body and 'succorkart' not in body
+                counts[mode+'_email'] += 1
+                webIDs.append(int(bill['bill_id']))
+                expected_notices[(i,uid)].append((period,display))
                 opening += units
                 assert Decimal(bill['total_amount'])==Decimal(money(amount)), bill
                 if m==1:
                     post(tenant,'admin/mobile_save_bill',payload,400,token)
+                    assert len(messages) == 1, 'Duplicate bill request resent a notification'
                 if m==4:
                     assert due()==money(total), (n,due(),money(total))
                     paid = [0,1,amount+12500,total,total+12345][j%5]
@@ -121,12 +158,27 @@ def run(local, base):
             invoices = [b for b in web.get(ledger,headers=headers).json()['bills'] if b['type']=='electricity']
             assert len(invoices)==5
             invoices.sort(key=lambda row: row['period'])
+            assert [int(b['id']) for b in invoices]==webIDs
+            for bid in webIDs:
+                inv=reader.get(url+f'/renter/invoice.php?id={bid}')
+                assert inv.status_code==200 and f'Resident {n}' in inv.text
+                counts['owner_invoice']+=1
+                if previous is not None and previous[0]==i:
+                    assert previous[1].get(url+f'/renter/invoice.php?id={bid}').status_code==404
+                    counts['other_denied']+=1
+            previous=(i,reader)
+            feed = reader.get(url+'/api/resident/get_notifications.php?user_id=9999', headers=headers).json()
+            alerts = [r['message'] for r in reversed(feed['data']) if r['type']=='bill']
+            assert len(alerts) == 5
+            for msg,(period,display) in zip(alerts,expected_notices[(i,uid)]):
+                assert period in msg and display in msg, (n,msg,display)
+                counts['mobile_alert'] += 1
             periods = local.sql(f"""SELECT GROUP_CONCAT(rent_month ORDER BY id)
                 FROM rentivo.shared_electricity WHERE tenant_id={i} AND user_id={uid}""")
             assert periods == ','.join(f'2025-{month+j%2:02}' for month in range(1,6)), periods
             for month, invoice in enumerate(invoices,1):
                 power = 0 if j==0 and month==1 else (10+j)*800
-                charge = rent+50025+power+month
+                charge = rent+50025+power+(month if month > 1 else 0)
                 rents += min(rent,max(0,remaining-power))
                 if invoice['period']!=f'2025-{month:02}' or invoice['due']!=money(max(0,charge-remaining)):
                     errors.append((n,month,invoice,money(max(0,charge-remaining))))
@@ -147,7 +199,7 @@ def run(local, base):
         assert inactive['residents']==9 and inactive['totalDues']==stats['totalDues']
         local.sql(f"UPDATE rentivo.shared_users SET status='active' {where}")
         print(i,'expected cash, rent, dues',money(cash),money(rents),money(outstanding),'errors',errors[:2])
-        print('Passed landlord',i,'10 residents, 50 bills')
+        print('Passed landlord',i,'10 residents, 50 bills',flush=True)
     for ledger, headers, expected in accounts:
         assert requests.get(ledger,headers=headers).json()['due']==expected
         for i in range(1,6):
@@ -155,8 +207,17 @@ def run(local, base):
             if other!=ledger:
                 assert requests.get(other,headers=headers).status_code in (401,403)
     print('50 final balances and 200 cross-workspace ledger denials passed')
+    notices=local.sql("SELECT tenant_id,user_id,COUNT(*) FROM rentivo.shared_app_notifications WHERE type='bill' GROUP BY tenant_id,user_id")
+    actual={(int(i),int(u)):int(c) for i,u,c in (line.split() for line in notices.splitlines())}
+    assert actual == {key:len(rows) for key,rows in expected_notices.items()}
+    assert local.sql("SELECT COUNT(*) FROM rentivo.shared_accounting_events WHERE event_type='bill_email_sent'")=='250'
+    print('250 notifications matched all residents and 250 email acceptances logged')
+    print('Results',counts)
     assert not errors, (len(errors),errors[:5])
 
 
 if __name__ == '__main__':
-    fixture.main(run)
+    def check(local,base):
+        with fixture.loopback_smtp() as messages:
+            run(local,base,messages)
+    fixture.main(check)

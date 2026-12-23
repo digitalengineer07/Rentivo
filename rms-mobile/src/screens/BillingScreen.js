@@ -103,7 +103,7 @@ const BillingScreen = ({ navigation }) => {
       const response = await axios.post(serverUrl('/api/admin/mobile_save_bill.php'), payload);
       
       if (response.data.status === 'success') {
-        Alert.alert('Success', 'Bill generated successfully!', [
+        Alert.alert('Success', response.data.message || 'Bill generated successfully!', [
           { text: 'OK', onPress: () => navigation.goBack() }
         ]);
       } else {

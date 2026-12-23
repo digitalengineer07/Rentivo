@@ -1,0 +1,95 @@
+<?php
+require_once __DIR__.'/accounting_store.php';
+require_once __DIR__.'/../../config.php';
+
+// The application connection exposes only the current workspace's rows.
+// Insert the resident alert and durable mail job in the invoice transaction.
+function bill_notice_queue($conn, int $user, int $bill): void {
+    $row = bill_notice_invoice($conn, $user, $bill);
+    if (!$row) throw new RuntimeException('Missing invoice owner.');
+    $due = accounting_invoice_due($conn, $user, 'electricity', $bill, $row['total_amount']);
+    $message = 'Bill for '.$row['month'].'. Balance at issue: ₹'.format_inr(accounting_decimal($due)).'.';
+    $stmt = $conn->prepare("INSERT INTO app_notifications (user_id,title,message,type) VALUES (?,'New Bill Assigned',?,'bill')");
+    $stmt->bind_param('is', $user, $message);
+    if (!$stmt->execute()) throw new RuntimeException('Could not record the bill notification.');
+    accounting_event($conn, 'bill_email_queued', $user, "bill-email-$bill", [
+        'bill_id'=>$bill, 'invoice'=>$row['bill_invoice_id'], 'notification_id'=>$stmt->insert_id,
+        'recipient_hash'=>hash('sha256', trim((string)$row['email'])), 'due_paise'=>$due,
+    ]);
+}
+
+function bill_notice_invoice($conn, int $user, int $bill): ?array {
+    return accounting_query($conn, "SELECT b.bill_invoice_id,b.month,b.total_amount,u.name,u.email
+        FROM electricity b JOIN users u ON u.id=b.user_id
+        WHERE b.id=$bill AND b.user_id=$user")->fetch_assoc();
+}
+
+// Each reference has an append-only history. Serialize claims on its first row,
+// then release the database lock before calling SMTP. Recover interrupted sends
+// after a lease expires. Never redirect a retry to a changed email address.
+function bill_notice_send($conn, int $user, int $bill): string {
+    $ref = "bill-email-$bill";
+    try {
+        if ((int)accounting_query($conn,'SELECT @@in_transaction')->fetch_row()[0]) return 'queued';
+        $job = accounting_atomic($conn, function () use ($conn,$user,$bill,$ref) {
+            $events = accounting_query($conn, "SELECT event_type,detail FROM accounting_events
+                WHERE reference='$ref' AND user_id=$user ORDER BY id FOR UPDATE");
+            $first = $events->fetch_assoc();
+            if (!$first || $first['event_type'] !== 'bill_email_queued') return 'missing';
+            $original = json_decode($first['detail'],true,16,JSON_THROW_ON_ERROR);
+            $last = $first;
+            while ($next = $events->fetch_assoc()) $last = $next;
+            $state = json_decode($last['detail'],true,16,JSON_THROW_ON_ERROR);
+            if (!in_array($last['event_type'],['bill_email_queued','bill_email_retry','bill_email_sending'],true)) {
+                return substr($last['event_type'],11);
+            }
+            if (($state['retry_at'] ?? 0) > time()) return 'queued';
+            $attempt = 1 + ($state['attempt'] ?? 0);
+            $row = bill_notice_invoice($conn,$user,$bill);
+            if (!$row || $row['bill_invoice_id'] !== $original['invoice'] ||
+                !hash_equals($original['recipient_hash'], hash('sha256',trim((string)$row['email'])))) {
+                accounting_event($conn,'bill_email_cancelled',$user,$ref,['reason'=>'invoice_or_recipient_changed']);
+                return 'cancelled';
+            }
+            if ($attempt > 5 || !filter_var(trim((string)$row['email']),FILTER_VALIDATE_EMAIL)) {
+                accounting_event($conn,'bill_email_failed',$user,$ref,['reason'=>$attempt>5?'attempt_limit':'invalid_email']);
+                return 'failed';
+            }
+            $due = accounting_invoice_due($conn,$user,'electricity',$bill,$row['total_amount']);
+            accounting_event($conn,'bill_email_sending',$user,$ref,['attempt'=>$attempt,'retry_at'=>time()+600,'due_paise'=>$due]);
+            return [$row, $attempt, accounting_decimal($due)];
+        });
+        if (is_string($job)) return $job;
+        [$row,$attempt,$amount] = $job;
+        try {
+            require_once __DIR__.'/../../admin/utils_mailer.php';
+            $sent = send_new_bill_notification(trim($row['email']),$row['name'],$row['month'],$amount);
+        } catch (Throwable $failure) {
+            error_log('Bill mail transport failed: '.get_class($failure));
+            $sent = false;
+        }
+        $status = $sent ? 'sent' : ($attempt < 5 ? 'retry' : 'failed');
+        $detail = ['attempt'=>$attempt];
+        if (!$sent) $detail['reason'] = 'mail_transport_failed';
+        if ($status === 'retry') $detail['retry_at'] = time() + 60 * (2 ** ($attempt-1));
+        accounting_event($conn,'bill_email_'.$status,$user,$ref,$detail);
+        return $status;
+    } catch (Throwable $failure) {
+        error_log("Bill mail pending for invoice $bill: ".get_class($failure));
+        return 'queued';
+    }
+}
+
+function bill_notice_retries($conn): void {
+    $pending = accounting_query($conn, "SELECT e.reference,e.user_id FROM accounting_events e
+        WHERE e.event_type IN ('bill_email_queued','bill_email_retry','bill_email_sending')
+          AND COALESCE(JSON_VALUE(e.detail,'$.retry_at'),0) <= UNIX_TIMESTAMP()
+          AND NOT EXISTS (SELECT 1 FROM accounting_events later WHERE later.reference=e.reference
+              AND later.user_id=e.user_id AND later.id>e.id)
+        ORDER BY e.id LIMIT 20");
+    while ($item = $pending->fetch_assoc()) {
+        if (preg_match('/^bill-email-([0-9]+)$/D',$item['reference'],$m)) {
+            bill_notice_send($conn,(int)$item['user_id'],(int)$m[1]);
+        }
+    }
+}

@@ -55,6 +55,8 @@ function send_new_bill_notification($to_email, $renter_name, $bill_month, $amoun
 
     try {
         $mail->addAddress($to_email, $renter_name);
+        $login = rms_app_url('/login.php');
+        $button = $login === null ? '' : "<center><a href='".htmlspecialchars($login,ENT_QUOTES,'UTF-8')."' class='btn'>Log In to Dashboard</a></center>";
         $mail->Subject = "New Bill Generated - $bill_month - MalikSync";
         $mail->isHTML(true);
 
@@ -84,13 +86,13 @@ function send_new_bill_notification($to_email, $renter_name, $bill_month, $amoun
                     <p>Your rent and electricity bill for <strong>" . htmlspecialchars($bill_month) . "</strong> has been generated.</p>
                     
                     <div class='bill-box'>
-                        <p style='margin-bottom:10px;'>Total Amount Due:</p>
+                        <p style='margin-bottom:10px;'>Remaining on this bill:</p>
                         <div class='total'>₹" . format_inr($amount_due, 2) . "</div>
                     </div>
                     
                     <p style='margin-top:30px;'>You can view the detailed breakdown and pay your bill from your resident dashboard.</p>
                     
-                    <center><a href='https://succorkart.in/login.php' class='btn'>Log In to Dashboard</a></center>
+                    $button
                 </div>
                 <div class='footer'>
                     <p><strong>MalikSync Administration</strong></p>
@@ -102,7 +104,7 @@ function send_new_bill_notification($to_email, $renter_name, $bill_month, $amoun
         ";
 
         $mail->Body = $message;
-        $mail->AltBody = "Hi $renter_name, your bill for $bill_month has been generated. Total due: ₹" . format_inr($amount_due, 2) . ". Please login to your dashboard to view.";
+        $mail->AltBody = "Hi $renter_name, your bill for $bill_month has been generated. Remaining on this bill: ₹" . format_inr($amount_due, 2) . ". Please login to your dashboard to view.";
 
         return $mail->send();
     } catch (Exception $e) {

@@ -76,7 +76,7 @@ function billing_next($conn, array $user): array {
 
 function billing_instruction($conn, int $id, string $action, array $input): void {
     require_once __DIR__.'/billing.php';
-    accounting_atomic($conn,function () use ($conn,$id,$action,$input) {
+    $billId = accounting_atomic($conn,function () use ($conn,$id,$action,$input) {
         $user = accounting_query($conn,"SELECT * FROM users WHERE id=$id FOR UPDATE")->fetch_assoc();
         if (!$user || $user['status']!=='active' || !$user['rent_billing_mode']) throw new InvalidArgumentException('Choose an active resident with a billing mode.');
         $next = billing_next($conn,$user);
@@ -109,7 +109,8 @@ function billing_instruction($conn, int $id, string $action, array $input): void
             'previous_reading'=>$next['previous'],'rate_per_unit'=>$input['rate'],'rent_amount'=>$next['rent'],
             'maintenance'=>$user['fixed_maintenance']];
         $validated = accounting_validate_bill($conn,$id,$bill);
-        accounting_post_generated_bill($conn,$id,date('F Y',strtotime($period.'-01')),$bill['bill_date'],
+        return accounting_post_generated_bill($conn,$id,date('F Y',strtotime($period.'-01')),$bill['bill_date'],
             $next['previous'],(int)$input['reading'],$validated,'','AUTO-'.bin2hex(random_bytes(10)));
     });
+    if ($billId) bill_notice_send($conn,$id,$billId);
 }

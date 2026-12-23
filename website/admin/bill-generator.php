@@ -1132,10 +1132,11 @@ $admin_user = s($_SESSION['admin']);
             const file = e.target.files[0];
             if (!file) return;
 
+            croppedBlob = null;
             originalFile = file;
             const reader = new FileReader();
             reader.onload = function (event) {
-                openCropModal(event.target.result);
+                if (originalFile === file) openCropModal(event.target.result);
             };
             reader.readAsDataURL(file);
         });
@@ -1164,6 +1165,7 @@ $admin_user = s($_SESSION['admin']);
         function closeCropModal() {
             document.getElementById('cropModal').style.display = 'none';
             if (!croppedBlob) {
+                originalFile = null;
                 document.getElementById('meterScreenshot').value = '';
             }
         }
@@ -1179,7 +1181,9 @@ $admin_user = s($_SESSION['admin']);
                 imageSmoothingQuality: 'high',
             });
 
+            const source = originalFile;
             canvas.toBlob((blob) => {
+                if (!source || originalFile !== source) return;
                 croppedBlob = blob;
                 document.getElementById('cropModal').style.display = 'none';
                 showMsg('Meter area cropped successfully!', 'success');
@@ -1201,6 +1205,8 @@ $admin_user = s($_SESSION['admin']);
         }
 
         let selectedRenterId = null;
+        let selectionVersion = 0;
+        let saving = false;
 
         function updateSteps(step) {
             document.getElementById('step1').classList.remove('active', 'completed');
@@ -1248,6 +1254,18 @@ $admin_user = s($_SESSION['admin']);
         async function loadRenterInfo() {
             const select = document.getElementById('renterSelect');
             const renterId = select.value;
+            const version = ++selectionVersion;
+            selectedRenterId = null;
+            window.lastBilledMonth = null;
+            document.getElementById('generateBtn').disabled = true;
+            document.getElementById('alertBox').style.display = 'none';
+            for (const field of ['previousReading','rentAmount','maintenance','ratePerUnit']) {
+                const input = document.getElementById(field);
+                input.value = input.defaultValue;
+            }
+            document.getElementById('infoLastReading').textContent = '…';
+            document.getElementById('infoBalance').textContent = '';
+            resetForm(false);
             if (!renterId) {
                 document.getElementById('emptyState').style.display = 'flex';
                 document.getElementById('renterInfo').style.display = 'none';
@@ -1255,7 +1273,6 @@ $admin_user = s($_SESSION['admin']);
                 updateSteps(1);
                 return;
             }
-            selectedRenterId = renterId;
             const option = select.options[select.selectedIndex];
             document.getElementById('infoName').textContent = option.dataset.name;
             document.getElementById('infoRoom').textContent = option.dataset.room;
@@ -1272,7 +1289,9 @@ $admin_user = s($_SESSION['admin']);
             try {
                 const res = await fetch(`get-last-reading.php?user_id=${renterId}`);
                 const data = await res.json();
-                const lastReading = data.last_reading || '0';
+                if (version !== selectionVersion || select.value !== renterId) return;
+                if (!res.ok || !data.success || data.last_reading == null) throw new Error('Reading unavailable');
+                const lastReading = data.last_reading;
                 document.getElementById('infoLastReading').textContent = lastReading;
 
                 // Store last billed month and auto-select next month
@@ -1293,8 +1312,7 @@ $admin_user = s($_SESSION['admin']);
                 const prevInput = document.getElementById('previousReading');
                 prevInput.value = lastReading;
 
-                // Auto fill Rent and Maintenance if missing or keep previous values
-                document.getElementById('rentAmount').value = data.fixed_rent > 0 ? data.fixed_rent : '';
+                document.getElementById('rentAmount').value = data.fixed_rent ?? '';
                 document.getElementById('maintenance').value = data.fixed_maintenance ?? 0;
 
                 if (data.is_base) {
@@ -1302,7 +1320,12 @@ $admin_user = s($_SESSION['admin']);
                 } else {
                     prevInput.disabled = true;
                 }
-            } catch (e) { console.error(e); }
+                selectedRenterId = renterId;
+                document.getElementById('generateBtn').disabled = saving;
+            } catch (e) {
+                if (version !== selectionVersion) return;
+                showMsg('Unable to load billing details. Select the resident again.', 'error');
+            }
             calculateBill();
         }
 
@@ -1342,7 +1365,12 @@ $admin_user = s($_SESSION['admin']);
         }
 
         async function generateBill() {
-            if (!selectedRenterId) { showMsg('Please select a renter', 'error'); return; }
+            if (saving) return;
+            if (!selectedRenterId || selectedRenterId !== document.getElementById('renterSelect').value) {
+                showMsg('Select a resident and wait for their details to load.', 'error');
+                return;
+            }
+            const version = selectionVersion;
             const curr = document.getElementById('currentReading').value;
             if (!curr) { showMsg('Enter current reading', 'error'); return; }
             
@@ -1395,13 +1423,11 @@ $admin_user = s($_SESSION['admin']);
             }
 
             const btn = document.getElementById('generateBtn');
-            const originalText = btn.innerHTML;
+            saving = true;
+            btn.disabled = true;
             btn.innerHTML = "<i class='bx bx-loader bx-spin' style='font-size: 20px;'></i> Generating...";
             btn.style.pointerEvents = 'none';
             btn.style.opacity = '0.8';
-
-            // Force browser repaint to show loading animation
-            await new Promise(resolve => setTimeout(resolve, 50));
 
             const fd = new FormData();
             fd.append('csrf', '<?php echo getCsrfToken(); ?>');
@@ -1417,7 +1443,6 @@ $admin_user = s($_SESSION['admin']);
             fd.append('extra_charges_desc', document.getElementById('extraChargesDesc').value);
             fd.append('extra_charges', document.getElementById('extraCharges').value);
 
-            const screenshotFile = document.getElementById('meterScreenshot').files[0];
             if (originalFile) {
                 fd.append('meter_original', originalFile);
             }
@@ -1428,6 +1453,7 @@ $admin_user = s($_SESSION['admin']);
             try {
                 const res = await fetch('save-bill.php', { method: 'POST', body: fd });
                 const text = await res.text();
+                if (version !== selectionVersion) return;
                 let data;
                 try {
                     data = JSON.parse(text);
@@ -1438,7 +1464,8 @@ $admin_user = s($_SESSION['admin']);
                 }
 
                 if (data.success) {
-                    showMsg('Bill generated successfully!', 'success');
+                    resetForm(false);
+                    showMsg(data.message || 'Bill generated successfully!', 'success');
                     localStorage.removeItem('billFormState');
                     updateSteps(4);
                     // Refresh the "Last Reading" display without redirecting
@@ -1473,10 +1500,12 @@ $admin_user = s($_SESSION['admin']);
                     showMsg(data.message || 'Error saving bill', 'error');
                 }
             } catch (e) {
+                if (version !== selectionVersion) return;
                 console.error(e);
                 showMsg('Network error: Unable to connect to server.', 'error');
             } finally {
-                const btn = document.getElementById('generateBtn');
+                saving = false;
+                btn.disabled = !selectedRenterId;
                 btn.innerHTML = "<i class='bx bx-printer' style='font-size: 20px;'></i> Generate Bill";
                 btn.style.pointerEvents = 'auto';
                 btn.style.opacity = '1';
@@ -1520,85 +1549,23 @@ $admin_user = s($_SESSION['admin']);
             croppedBlob = null;
             originalFile = null;
 
+            if (cropper) cropper.destroy();
+            cropper = null;
+            document.getElementById('cropModal').style.display = 'none';
+            document.getElementById('cropImage').removeAttribute('src');
+
             // Optional: update the calculation immediately to show 0
             if (typeof calculateBill === 'function') {
                 calculateBill();
             }
-
-            // Update the form state in localStorage so the cleared values persist
-            saveFormState();
 
             if (showMessage) {
                 showMsg('Form reset successfully!', 'success');
             }
         }
 
-        function saveFormState() {
-            const state = {
-                renterId: document.getElementById('renterSelect').value,
-                billDate: document.getElementById('billDate').value,
-                selectMonth: document.getElementById('selectMonth').value,
-                selectYear: document.getElementById('selectYear').value,
-                previousReading: document.getElementById('previousReading').value,
-                currentReading: document.getElementById('currentReading').value,
-                ratePerUnit: document.getElementById('ratePerUnit').value,
-                rentAmount: document.getElementById('rentAmount').value,
-                maintenance: document.getElementById('maintenance').value,
-                dues: document.getElementById('dues').value,
-                extraCharges: document.getElementById('extraCharges').value,
-                extraChargesDesc: document.getElementById('extraChargesDesc').value
-            };
-            localStorage.setItem('billFormState', JSON.stringify(state));
-        }
-
-        async function restoreFormState() {
-            const saved = localStorage.getItem('billFormState');
-            if (saved) {
-                try {
-                    const state = JSON.parse(saved);
-                    if (state.renterId) {
-                        const hiddenSelect = document.getElementById('renterSelect');
-                        hiddenSelect.value = state.renterId;
-                        const customSelect = document.getElementById('customRenterSelect');
-                        if (customSelect) {
-                            const options = customSelect.querySelectorAll('.custom-option');
-                            const selectText = document.getElementById('customSelectText');
-                            options.forEach(opt => opt.classList.remove('selected'));
-                            const targetOpt = Array.from(options).find(opt => opt.getAttribute('data-value') == state.renterId);
-                            if(targetOpt) {
-                                targetOpt.classList.add('selected');
-                                selectText.textContent = targetOpt.querySelector('.opt-name').textContent + ' - Room ' + targetOpt.querySelector('.opt-room').textContent;
-                            }
-                        }
-
-                        await loadRenterInfo();
-                        
-                        if(state.billDate) document.getElementById('billDate').value = state.billDate;
-                        if(state.selectMonth) document.getElementById('selectMonth').value = state.selectMonth;
-                        if(state.selectYear) document.getElementById('selectYear').value = state.selectYear;
-                        updateMonthField();
-                        
-                        if(state.previousReading) document.getElementById('previousReading').value = state.previousReading;
-                        if(state.currentReading) document.getElementById('currentReading').value = state.currentReading;
-                        if(state.ratePerUnit) document.getElementById('ratePerUnit').value = state.ratePerUnit;
-                        if(state.rentAmount) document.getElementById('rentAmount').value = state.rentAmount;
-                        if(state.maintenance) document.getElementById('maintenance').value = state.maintenance;
-                        if(state.dues) document.getElementById('dues').value = state.dues;
-                        if(state.extraCharges) document.getElementById('extraCharges').value = state.extraCharges;
-                        if(state.extraChargesDesc) document.getElementById('extraChargesDesc').value = state.extraChargesDesc;
-                        calculateBill();
-                    }
-                } catch(e) { console.error('Error restoring state', e); }
-            }
-        }
-
-        document.addEventListener('input', (e) => {
-            if(e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
-                saveFormState();
-            }
-        });
-        
         document.addEventListener('DOMContentLoaded', () => {
+            localStorage.removeItem('billFormState');
             const urlParams = new URLSearchParams(window.location.search);
             const getUserId = urlParams.get('user_id');
             
@@ -1611,9 +1578,7 @@ $admin_user = s($_SESSION['admin']);
                     }
                 }, 300);
             } else {
-                localStorage.removeItem('billFormState');
                 selectRenterDropdown('');
-                if (typeof resetForm === 'function') resetForm(false);
             }
         });
 

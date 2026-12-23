@@ -79,7 +79,7 @@ try {
     $bill_id = accounting_post_generated_bill($conn, $user_id, $month_display, $bill_date, $previous_reading,
         $current_reading, $validated, $extra_charges_desc, 'BILL-' . strtoupper(bin2hex(random_bytes(8))));
     $total_amount = $validated['values']['total_amount'];
-    mysqli_commit($conn);
+    accounting_query($conn,'COMMIT');
 } catch (Throwable $failure) {
     mysqli_rollback($conn);
     http_response_code(400);
@@ -88,10 +88,12 @@ try {
     exit;
 }
 
+    $mailStatus = bill_notice_send($conn,$user_id,$bill_id);
     http_response_code(200);
     echo json_encode([
         'status' => 'success',
-        'message' => 'Bill generated successfully',
+        'message' => $mailStatus === 'sent' ? 'Bill generated successfully.' : 'Bill saved and posted to the resident account. Email delivery is unconfirmed.',
+        'email_status' => $mailStatus,
         'bill_id' => $bill_id,
         'total_amount' => $total_amount
     ]);

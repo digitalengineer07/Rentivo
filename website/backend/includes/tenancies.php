@@ -23,7 +23,7 @@ function tenancy_deposit(array $unit, int $rent, int $maintenance): int {
 }
 
 function tenancy_final_invoice($conn, int $id, array $form): void {
-    accounting_atomic($conn, function () use ($conn,$id,$form) {
+    $billId = accounting_atomic($conn, function () use ($conn,$id,$form) {
         $resident = accounting_query($conn,"SELECT * FROM users WHERE id=$id FOR UPDATE")->fetch_assoc();
         if (!$resident || $resident['status'] !== 'inactive' || !$resident['move_out_date']) {
             throw new InvalidArgumentException('Record the move-out date first.');
@@ -36,14 +36,15 @@ function tenancy_final_invoice($conn, int $id, array $form): void {
             'rent_amount'=>$resident['rent_billing_mode']==='advance' ? '0' : $terms['rent'],
             'maintenance'=>$resident['fixed_maintenance'], 'previous_reading'=>$terms['previous'],
             'current_reading'=>$form['reading'], 'rate_per_unit'=>$form['rate'],
-            'extra_charges'=>$form['charges']
+            'extra_charges'=>($form['charges'] ?? '') === '' ? 0 : $form['charges']
         ];
         $note = trim($form['reason']);
-        if (accounting_paise($form['charges']) && !$note) throw new InvalidArgumentException('Explain additional charges.');
+        if (accounting_paise($input['extra_charges']) && !$note) throw new InvalidArgumentException('Explain additional charges.');
         $validated = accounting_validate_bill($conn,$id,$input);
-        accounting_post_generated_bill($conn,$id,date('F Y',strtotime($month.'-01')),$input['bill_date'],
+        return accounting_post_generated_bill($conn,$id,date('F Y',strtotime($month.'-01')),$input['bill_date'],
             (int)$input['previous_reading'],(int)$input['current_reading'],$validated,$note,'FINAL-'.bin2hex(random_bytes(8)));
     });
+    bill_notice_send($conn,$id,$billId);
 }
 
 function tenancy_pending_claim($conn, int $id, bool $lock = false): bool {
