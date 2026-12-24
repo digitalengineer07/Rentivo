@@ -91,14 +91,19 @@ def exercise():
 
 
 @contextmanager
-def loopback_smtp():
+def loopback_smtp(on_message=None):
     import socketserver
     messages = []
 
     class Inbox(socketserver.StreamRequestHandler):
         def handle(self):
             self.wfile.write(b'220 localhost ready\r\n')
+            recipients = []
             for line in self.rfile:
+                if line.startswith(b'MAIL FROM:'):
+                    recipients.clear()
+                if line.startswith(b'RCPT TO:'):
+                    recipients.append(line.split(b'<',1)[1].split(b'>',1)[0].decode())
                 if line.startswith(b'DATA'):
                     self.wfile.write(b'354 send message\r\n')
                     body = []
@@ -106,7 +111,14 @@ def loopback_smtp():
                         if part == b'.\r\n':
                             break
                         body.append(part)
-                    messages.append(b''.join(body))
+                    message = b''.join(body)
+                    outcome = on_message(tuple(recipients),message) if on_message else None
+                    if outcome == 'reject':
+                        self.wfile.write(b'451 Temporary fixture failure\r\n')
+                        continue
+                    messages.append(message)
+                    if outcome == 'lose_ack':
+                        return
                 if line.startswith(b'QUIT'):
                     self.wfile.write(b'221 bye\r\n')
                     return
@@ -122,6 +134,30 @@ def loopback_smtp():
         finally:
             config.unlink()
             server.shutdown()
+
+
+def smtp_bill_results():
+    """Verify what the bill sender reports when the final SMTP reply is lost."""
+    outcomes = iter(('reject', 'lose_ack', 'accept'))
+    addresses = []
+
+    def response(recipients, raw):
+        addresses.append(recipients)
+        return next(outcomes)
+
+    with loopback_smtp(response) as messages:
+        probe = """require 'website/config.php';
+            require 'website/admin/utils_mailer.php';
+            $states = [];
+            for ($i=0; $i<3; $i++) {
+                $states[] = send_new_bill_notification('owner@example.test','Fixture','May 2025','40.00');
+            }
+            echo json_encode($states);"""
+        env = dict(os.environ, RMS_ENV='development', RMS_LOCAL_SHARED=str(local.PRIVATE))
+        output = subprocess.check_output([local.PHP,'-r',probe],cwd=ROOT,env=env,timeout=35)
+        assert json.loads(output) == [False, None, True],output
+        assert addresses == [('owner@example.test',)] * 3 and len(messages) == 2
+        print('SMTP rejection, lost acknowledgement and positive acknowledgement distinguished')
 
 
 def smtp_signup():
@@ -384,6 +420,7 @@ def main(workload=None):
                 web_signup()
                 mobile_signup()
                 smtp_signup()
+                smtp_bill_results()
             finally:
                 stop.set()
                 worker.join()

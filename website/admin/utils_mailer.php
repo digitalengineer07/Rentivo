@@ -44,15 +44,32 @@ function get_phpmailer_instance() {
     }
 }
 
-/**
- * Sends a notification when a new bill is generated.
- */
-function send_new_bill_notification($to_email, $renter_name, $bill_month, $amount_due) {
+// Only a positive reply to the final dot confirms SMTP acceptance. Losing
+// that reply is different from a rejection: retrying may deliver twice.
+final class BillNotificationSMTP extends SMTP {
+    public ?bool $accepted = false;
+
+    protected function sendCommand($command, $commandstring, $expect) {
+        if ($command !== 'DATA END') return parent::sendCommand($command, $commandstring, $expect);
+        $this->accepted = null;
+        $ok = parent::sendCommand($command, $commandstring, $expect);
+        if ($ok) {
+            $this->accepted = true;
+        } elseif (preg_match('/^[45][0-9]{2}[ -]/', $this->getLastReply())) {
+            $this->accepted = false;
+        }
+        return $ok;
+    }
+}
+
+function send_new_bill_notification($to_email, $renter_name, $bill_month, $amount_due): ?bool {
     if (empty($to_email)) return false;
 
     $mail = get_phpmailer_instance();
     if (!$mail) return false;
 
+    $smtp = new BillNotificationSMTP();
+    $mail->setSMTPInstance($smtp);
     try {
         $mail->addAddress($to_email, $renter_name);
         $login = rms_app_url('/login.php');
@@ -106,11 +123,11 @@ function send_new_bill_notification($to_email, $renter_name, $bill_month, $amoun
         $mail->Body = $message;
         $mail->AltBody = "Hi $renter_name, your bill for $bill_month has been generated. Remaining on this bill: ₹" . format_inr($amount_due, 2) . ". Please login to your dashboard to view.";
 
-        return $mail->send();
-    } catch (Exception $e) {
-        error_log("Failed to send new bill email: {$mail->ErrorInfo}");
-        return false;
+        $mail->send();
+    } catch (Throwable $e) {
+        error_log('Bill SMTP attempt failed: '.get_class($e));
     }
+    return $smtp->accepted;
 }
 
 /**

@@ -365,5 +365,10 @@ check(2,(int)accounting_query($conn,"SELECT COUNT(*) FROM accounting_events WHER
     'Second failure recorded for the unchanged invoice');
 check(5,(int)accounting_query($conn,"SELECT COUNT(*) FROM app_notifications WHERE user_id=93")->fetch_row()[0],
     'Retries never duplicate alerts, including scheduled readings');
+// Simulate a worker stopping after SMTP submission but before writing the outcome.
+accounting_event($conn,'bill_email_sending',93,"bill-email-$lastId",['attempt'=>3,'retry_at'=>time()-1]);
+check(['review'],bill_notice_retries($conn),'An interrupted send requires review');
+check([],bill_notice_retries($conn),'Review jobs are not redelivered on subsequent scans');
+check('review',bill_notice_send($conn,93,$lastId),'Direct retries also respect review status');
 putenv($shared === false ? 'RMS_LOCAL_SHARED' : 'RMS_LOCAL_SHARED='.$shared);
 echo "$checks total unit and database checks passed\n";

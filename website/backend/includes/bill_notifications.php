@@ -25,8 +25,8 @@ function bill_notice_invoice($conn, int $user, int $bill): ?array {
 }
 
 // Each reference has an append-only history. Serialize claims on its first row,
-// then release the database lock before calling SMTP. Recover interrupted sends
-// after a lease expires. Never redirect a retry to a changed email address.
+// then release the database lock before calling SMTP. An interrupted send
+// may already have reached the mailbox. Flag it instead of sending blindly.
 function bill_notice_send($conn, int $user, int $bill, ?string $onlyRecipient = null): string {
     $ref = "bill-email-$bill";
     try {
@@ -47,9 +47,15 @@ function bill_notice_send($conn, int $user, int $bill, ?string $onlyRecipient = 
                 return substr($last['event_type'],11);
             }
             if (($state['retry_at'] ?? 0) > time()) return 'queued';
+            if ($last['event_type'] === 'bill_email_sending') {
+                accounting_event($conn,'bill_email_review',$user,$ref,[
+                    'attempt'=>$state['attempt'] ?? 0, 'reason'=>'interrupted_send',
+                ]);
+                return 'review';
+            }
             $attempt = 1 + ($state['attempt'] ?? 0);
             $row = bill_notice_invoice($conn,$user,$bill);
-            if (!$row || $row['bill_invoice_id'] !== $original['invoice'] ||
+            if (!$row || $bill !== $original['bill_id'] || $row['bill_invoice_id'] !== $original['invoice'] ||
                 !hash_equals($original['recipient_hash'], hash('sha256',trim((string)$row['email'])))) {
                 accounting_event($conn,'bill_email_cancelled',$user,$ref,['reason'=>'invoice_or_recipient_changed']);
                 return 'cancelled';
@@ -71,9 +77,10 @@ function bill_notice_send($conn, int $user, int $bill, ?string $onlyRecipient = 
             error_log('Bill mail transport failed: '.get_class($failure));
             $sent = false;
         }
-        $status = $sent ? 'sent' : ($attempt < 5 ? 'retry' : 'failed');
+        $status = $sent === null ? 'review' : ($sent ? 'sent' : ($attempt < 5 ? 'retry' : 'failed'));
         $detail = ['attempt'=>$attempt];
-        if (!$sent) $detail['reason'] = 'mail_transport_failed';
+        if ($sent === null) $detail['reason'] = 'smtp_confirmation_missing';
+        if ($sent === false) $detail['reason'] = 'mail_transport_failed';
         if ($status === 'retry') $detail['retry_at'] = time() + 60 * (2 ** ($attempt-1));
         accounting_event($conn,'bill_email_'.$status,$user,$ref,$detail);
         return $status;

@@ -1,5 +1,7 @@
 """Disposable Rentivo integration test. Run from repository root with python -B."""
 import os
+import json
+from concurrent.futures import ThreadPoolExecutor
 from email import policy
 from email.parser import BytesParser
 from collections import Counter
@@ -22,7 +24,65 @@ def money(paise):
     return f'{Decimal(paise)/100:.2f}'
 
 
-def run(local, base, messages):
+class BillInbox:
+    def __init__(self):
+        self.expected = {}
+        self.rejected = Counter()
+        self.delivered = Counter()
+        self.problems = []
+
+    def receive(self, recipients, raw):
+        msg = BytesParser(policy=policy.default).parsebytes(raw)
+        if not str(msg['Subject']).startswith('New Bill Generated'):
+            return
+        to = tuple(a.addr_spec for a in msg['To'].addresses)
+        key = (to[0], str(msg['Subject'])) if len(to) == 1 else None
+        if recipients != to or msg['Cc'] or msg['Bcc'] or key not in self.expected:
+            self.problems.append(('recipient', recipients, key))
+            return 'reject'
+        n, period, display, url, mode = self.expected[key]
+        body = msg.get_body().get_content()
+        if not (f'Resident {n},' in body and period in body and display in body
+                and f"href='{url}/login.php'" in body and 'succorkart' not in body):
+            self.problems.append(('wrong bill', key))
+            return 'reject'
+        # Each resident experiences a real SMTP rejection on their fifth bill.
+        if period == 'May 2025' and not self.rejected[key]:
+            self.rejected[key] += 1
+            return 'reject'
+        self.delivered[key] += 1
+
+
+def retry_test(local, port, inbox):
+    env = dict(os.environ, ACCOUNTING_TEST_PORT=port, RMS_RETRY_FIXTURE_DIR=str(local.PRIVATE))
+    def worker(action):
+        return json.loads(subprocess.check_output(
+            [local.PHP,'tools/local_bill_retries.php','--fixture-'+action],env=env,timeout=120))
+    assert len(inbox.rejected) == 50 and sum(inbox.delivered.values()) == 200
+    assert not inbox.problems, inbox.problems
+    assert local.sql("SELECT COUNT(*) FROM rentivo.shared_accounting_events WHERE event_type='bill_email_retry'") == '50'
+    # Wait for the actual one-minute backoff without rewriting any queue records.
+    deadline = time.monotonic()+75
+    while True:
+        summary = worker('check')
+        assert summary['workspaces'] == 5 and not summary['errors'],summary
+        if summary['eligible'] == 50:
+            break
+        assert time.monotonic() < deadline,summary
+        time.sleep(2)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        workers = list(pool.map(worker,['run','run']))
+    assert not any(w['errors'] for w in workers),workers
+    assert worker('run')['eligible'] == 0
+    assert not inbox.problems,inbox.problems
+    assert inbox.delivered == Counter({k:1 for k in inbox.expected}),inbox.delivered
+    assert len(inbox.delivered) == 250
+    assert local.sql("""SELECT COUNT(*) FROM (SELECT tenant_id, user_id, reference FROM rentivo.shared_accounting_events
+        WHERE event_type='bill_email_sent' GROUP BY tenant_id,user_id,reference HAVING COUNT(*)=1) unique_mail""") == '250'
+    print('50 SMTP rejections retried, two simultaneous workers and a repeat scan, 250 unique accepted envelopes')
+
+
+def run(local, base, messages, inbox):
     counts = Counter()
     port = local.LOCAL[2].split('=')[1]
     assert int(port) > 1024 and port not in ('3306','3308') and base == 'http://127.0.0.1:18790'
@@ -112,6 +172,11 @@ def run(local, base, messages):
                 if m==1:
                     post(tenant,'admin/mobile_save_bill',dict(payload,current_reading='501.9'),400,token)
                 mode = 'web' if (n+m)%2 else 'mobile'
+                open_paise = amount - (12345 if m == 5 and j%5 == 4 else 0)
+                display = f'₹{Decimal(open_paise)/100:,.2f}'
+                period = date(2025,m,1).strftime('%B %Y')
+                key = (email,f'New Bill Generated - {period} - MalikSync')
+                inbox.expected[key] = (n,period,display,url,mode)
                 messages.clear()
                 if mode == 'web':
                     bill = web.post(url+'/admin/save-bill.php',data=dict(payload,csrf=csrf)).json()
@@ -119,17 +184,9 @@ def run(local, base, messages):
                 else:
                     bill = post(tenant,'admin/mobile_save_bill',payload,token=token)
                 counts[mode+'_created'] += 1
-                assert bill.get('email_status')=='sent',bill
-                assert len(messages) == 1, (mode, n, m, bill, len(messages))
-                obj = BytesParser(policy=policy.default).parsebytes(messages[0])
-                assert [a.addr_spec for a in obj['To'].addresses] == [email] and not obj['Cc'] and not obj['Bcc']
-                body = obj.get_body().get_content()
-                open_paise = amount - (12345 if m == 5 and j%5 == 4 else 0)
-                display = f'₹{Decimal(open_paise)/100:,.2f}'
-                period = date(2025,m,1).strftime('%B %Y')
-                assert f'Resident {n},' in body and period in body and display in body, (n, m, display, body[-750:])
-                assert f"href='{url}/login.php'" in body and 'succorkart' not in body
-                counts[mode+'_email'] += 1
+                assert not inbox.problems,inbox.problems
+                assert bill.get('email_status') == ('retry' if m == 5 else 'sent'),bill
+                assert len(messages) == int(m != 5), (mode,n,m,bill,len(messages))
                 webIDs.append(int(bill['bill_id']))
                 expected_notices[(i,uid)].append((period,display))
                 opening += units
@@ -207,6 +264,9 @@ def run(local, base, messages):
             if other!=ledger:
                 assert requests.get(other,headers=headers).status_code in (401,403)
     print('50 final balances and 200 cross-workspace ledger denials passed')
+    retry_test(local,port,inbox)
+    for key in inbox.delivered:
+        counts[inbox.expected[key][-1]+'_email'] += 1
     notices=local.sql("SELECT tenant_id,user_id,COUNT(*) FROM rentivo.shared_app_notifications WHERE type='bill' GROUP BY tenant_id,user_id")
     actual={(int(i),int(u)):int(c) for i,u,c in (line.split() for line in notices.splitlines())}
     assert actual == {key:len(rows) for key,rows in expected_notices.items()}
@@ -218,6 +278,7 @@ def run(local, base, messages):
 
 if __name__ == '__main__':
     def check(local,base):
-        with fixture.loopback_smtp() as messages:
-            run(local,base,messages)
+        inbox = BillInbox()
+        with fixture.loopback_smtp(inbox.receive) as messages:
+            run(local,base,messages,inbox)
     fixture.main(check)
