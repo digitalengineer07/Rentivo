@@ -66,6 +66,9 @@ if (!isset($current_page)) {
         <a href="manage-reminders.php" class="nav-item <?php echo in_array($current_page, ['manage-reminders.php', 'all-pending-dues.php', 'all-reminder-history.php', 'auto-reminders.php']) ? 'active' : ''; ?>">
             <i class='bx bx-bell'></i> <span>Reminders</span>
         </a>
+        <a href="email-delivery.php" class="nav-item <?= $current_page === 'email-delivery.php' ? 'active' : '' ?>">
+            <i class='bx bx-mail-send'></i> <span>Email Delivery</span>
+        </a>
         <a href="reports.php" class="nav-item <?php echo $current_page == 'reports.php' || $current_page == 'monthly-report.php' ? 'active' : ''; ?>">
             <i class='bx bx-bar-chart-alt-2'></i> <span>Analytics & Reports</span>
         </a>

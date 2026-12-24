@@ -24,15 +24,27 @@ function bill_notice_invoice($conn, int $user, int $bill): ?array {
         WHERE b.id=$bill AND b.user_id=$user")->fetch_assoc();
 }
 
+// The browser supplies only the failure it saw. Resolve the job in this workspace
+// and check that exact failure again under lock before granting one extra send.
+function bill_notice_retry_failed($conn, int $eventId): string {
+    $failure = accounting_query($conn, "SELECT user_id,reference FROM accounting_events
+        WHERE id=$eventId AND event_type='bill_email_failed'")->fetch_assoc();
+    if (!$failure || !preg_match('/^bill-email-([1-9][0-9]*)$/D',$failure['reference'],$match)) {
+        return 'stale';
+    }
+    return bill_notice_send($conn,(int)$failure['user_id'],(int)$match[1],null,$eventId);
+}
+
 // Each reference has an append-only history. Serialize claims on its first row,
 // then release the database lock before calling SMTP. An interrupted send
 // may already have reached the mailbox. Flag it instead of sending blindly.
-function bill_notice_send($conn, int $user, int $bill, ?string $onlyRecipient = null): string {
+function bill_notice_send($conn, int $user, int $bill, ?string $onlyRecipient = null, ?int $failedEventId = null): string {
     $ref = "bill-email-$bill";
+    $manual = $failedEventId === null ? [] : ['manual_retry_of'=>$failedEventId];
     try {
         if ((int)accounting_query($conn,'SELECT @@in_transaction')->fetch_row()[0]) return 'queued';
-        $job = accounting_atomic($conn, function () use ($conn,$user,$bill,$ref,$onlyRecipient) {
-            $events = accounting_query($conn, "SELECT event_type,detail FROM accounting_events
+        $job = accounting_atomic($conn, function () use ($conn,$user,$bill,$ref,$onlyRecipient,$failedEventId,$manual) {
+            $events = accounting_query($conn, "SELECT id,event_type,detail FROM accounting_events
                 WHERE reference='$ref' AND user_id=$user ORDER BY id FOR UPDATE");
             $first = $events->fetch_assoc();
             if (!$first || $first['event_type'] !== 'bill_email_queued') return 'missing';
@@ -41,9 +53,15 @@ function bill_notice_send($conn, int $user, int $bill, ?string $onlyRecipient = 
                 return 'skipped';
             }
             $last = $first;
-            while ($next = $events->fetch_assoc()) $last = $next;
+            $attempts = 0;
+            while ($next = $events->fetch_assoc()) {
+                if ($next['event_type'] === 'bill_email_sending') $attempts++;
+                $last = $next;
+            }
             $state = json_decode($last['detail'],true,16,JSON_THROW_ON_ERROR);
-            if (!in_array($last['event_type'],['bill_email_queued','bill_email_retry','bill_email_sending'],true)) {
+            if ($manual) {
+                if ($last['event_type'] !== 'bill_email_failed' || (int)$last['id'] !== $failedEventId) return 'stale';
+            } elseif (!in_array($last['event_type'],['bill_email_queued','bill_email_retry','bill_email_sending'],true)) {
                 return substr($last['event_type'],11);
             }
             if (($state['retry_at'] ?? 0) > time()) return 'queued';
@@ -53,19 +71,21 @@ function bill_notice_send($conn, int $user, int $bill, ?string $onlyRecipient = 
                 ]);
                 return 'review';
             }
-            $attempt = 1 + ($state['attempt'] ?? 0);
+            $attempt = 1 + max($attempts, (int)($state['attempt'] ?? 0));
             $row = bill_notice_invoice($conn,$user,$bill);
             if (!$row || $bill !== $original['bill_id'] || $row['bill_invoice_id'] !== $original['invoice'] ||
                 !hash_equals($original['recipient_hash'], hash('sha256',trim((string)$row['email'])))) {
-                accounting_event($conn,'bill_email_cancelled',$user,$ref,['reason'=>'invoice_or_recipient_changed']);
+                accounting_event($conn,'bill_email_cancelled',$user,$ref,$manual + ['reason'=>'invoice_or_recipient_changed']);
                 return 'cancelled';
             }
-            if ($attempt > 5 || !filter_var(trim((string)$row['email']),FILTER_VALIDATE_EMAIL)) {
-                accounting_event($conn,'bill_email_failed',$user,$ref,['reason'=>$attempt>5?'attempt_limit':'invalid_email']);
+            if ((!$manual && $attempt > 5) || !filter_var(trim((string)$row['email']),FILTER_VALIDATE_EMAIL)) {
+                accounting_event($conn,'bill_email_failed',$user,$ref,$manual + [
+                    'attempt'=>$attempt-1,'reason'=>!$manual && $attempt>5?'attempt_limit':'invalid_email'
+                ]);
                 return 'failed';
             }
             $due = accounting_invoice_due($conn,$user,'electricity',$bill,$row['total_amount']);
-            accounting_event($conn,'bill_email_sending',$user,$ref,['attempt'=>$attempt,'retry_at'=>time()+600,'due_paise'=>$due]);
+            accounting_event($conn,'bill_email_sending',$user,$ref,$manual + ['attempt'=>$attempt,'retry_at'=>time()+600,'due_paise'=>$due]);
             return [$row, $attempt, accounting_decimal($due)];
         });
         if (is_string($job)) return $job;
@@ -77,8 +97,8 @@ function bill_notice_send($conn, int $user, int $bill, ?string $onlyRecipient = 
             error_log('Bill mail transport failed: '.get_class($failure));
             $sent = false;
         }
-        $status = $sent === null ? 'review' : ($sent ? 'sent' : ($attempt < 5 ? 'retry' : 'failed'));
-        $detail = ['attempt'=>$attempt];
+        $status = $sent === null ? 'review' : ($sent ? 'sent' : (!$manual && $attempt < 5 ? 'retry' : 'failed'));
+        $detail = $manual + ['attempt'=>$attempt];
         if ($sent === null) $detail['reason'] = 'smtp_confirmation_missing';
         if ($sent === false) $detail['reason'] = 'mail_transport_failed';
         if ($status === 'retry') $detail['retry_at'] = time() + 60 * (2 ** ($attempt-1));
