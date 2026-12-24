@@ -13,17 +13,22 @@ existing `admin/auto-reminders.php` job per workspace. Use POST with the
 `X-RMS-Cron-Key` header matching the server's nonempty `RMS_CRON_KEY`, or CLI
 from the admin directory with the same workspace environment and matching
 `RMS_CRON_REQUEST_KEY`. This job also processes overdue reminders. Each run
-handles up to 20 eligible bill emails. Retries become eligible after 1, 2, 4
-and 8 minutes. An interrupted attempt becomes eligible again after 10 minutes.
+handles up to 20 eligible bill emails per workspace. Confirmed failures become
+eligible after 1, 2, 4 and 8 minutes, for at most five attempts including the
+initial submission. Every attempt rechecks the invoice, owner, original email
+address and current amount due. Retries do not create another in-app alert.
 
 In the workspace's `accounting_events` view, filter by `reference` equal to
 `bill-email-<invoice id>` and order by `id`. The queued record includes the
 resident ID, invoice reference, app alert ID and a hash of the destination.
 The latest event records the status. `bill_email_sent` means SMTP accepted
-the message. Check mailbox delivery separately. If a worker stops between
-SMTP acceptance and logging, a later retry may duplicate the email.
-Investigate `bill_email_failed` and `bill_email_cancelled` before contacting
-the resident. A changed recipient or missing invoice cancels the queued job.
+the message. Check mailbox delivery separately. A missing final SMTP reply
+sets `bill_email_review`. A worker interrupted during submission also moves
+to review on the first scan after 10 minutes. These events stop automatic
+resends because the original message may have been accepted. Check the mail
+provider's delivery history before considering a manual resend. Investigate
+`bill_email_failed` for exhausted attempts or invalid addresses. A changed
+recipient or missing invoice cancels the job with `bill_email_cancelled`.
 
 ### Windows localhost
 
@@ -31,15 +36,19 @@ The Windows task `Rentivo Local Bill Retries` runs
 `C:\xampp\php\php-win.exe "C:\xampp\htdocs\renter-system\tools\local_bill_retries.php" --run`
 every minute while the current user is signed in. It requires local MariaDB
 on 127.0.0.1 port 3306 and reads the existing workspace settings under
-`%LOCALAPPDATA%\MalikSync\development`. The worker only claims bill emails
-originally addressed to the configured sender mailbox, with matching SMTP
-login on smtp.hostinger.com port 465. Other recipients stay queued. It never
-sends overdue reminders. This restriction applies to the local retry worker
-only. Normal invoice generation still sends to the invoice owner.
+`%LOCALAPPDATA%\MalikSync\development`. The worker processes eligible bill
+emails for all residents using a separate scoped connection per workspace.
+The configured sender still has to match the SMTP login. It never sends
+overdue reminders or regenerates historical bills. Do not schedule the full
+reminder job just to retry bill deliveries.
 
 Run `C:\xampp\php\php.exe tools\local_bill_retries.php --check` from the
 project root for a read-only count of eligible jobs in the next batch.
 Use Windows Task Scheduler to check the last result or disable this task.
+The integration test `python -B tests/five_landlords_test.py` uses a
+disposable database and loopback SMTP capture. It rejects one bill per
+resident, then runs two competing workers and a final scan. The fixture
+commands require a separate database port and a loopback-only mail server.
 
 ## Invoice corrections
 
